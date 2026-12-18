@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Front Rooms</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Special+Elite&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="view"></div>
+
+  <!-- camcorder OSD -->
+  <div id="vhs">
+    <div class="tl"><span id="vhs-mode">PLAY ▶</span></div>
+    <div class="tr"><span class="rec">●</span> <span id="vhs-rec">REC</span></div>
+    <div class="bl" id="vhs-date">DEC 16 1996</div>
+    <div class="br" id="vhs-time">03:33:00 AM</div>
+  </div>
+
+  <div id="letterbox"><div class="bar top"></div><div class="bar bottom"></div></div>
+  <div id="eyelids"><div class="lid top"></div><div class="lid bottom"></div></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="objective"><div class="label">LEVEL 1 · THE FRONT ROOM</div><div class="text"></div></div>
+    <div id="inventory"></div>
+    <div id="toasts"></div>
+    <div id="players" class="hidden"></div>
+    <div id="chatlog"></div>
+    <input id="chatinput" class="hidden" maxlength="140" placeholder="say something… (Enter)" autocomplete="off" />
+    <div id="hint" class="hidden"></div>
+    <div id="keys">MOUSE or ← → look · WASD move · SHIFT run · C crouch · E interact · F torch · H hint · T chat · ESC pause</div>
+  </div>
+
+  <div id="subtitle"></div>
+  <div id="titlecard"><div class="big"></div><div class="small"></div></div>
+
+  <!-- focus mode panel (clock / music box / keypad) -->
+  <div id="focus" class="hidden"><div class="title"></div><div class="body"></div><div class="help"></div></div>
+
+  <!-- item inspection -->
+  <div id="inspect" class="hidden"><div class="name"></div><div class="desc"></div><div class="help">move the mouse to turn it · E to keep</div></div>
+
+  <div id="fade"></div>
+
+  <!-- loading -->
+  <div id="loading" class="overlay">
+    <div class="load-inner">
+      <div class="load-title">THE FRONT ROOMS</div>
+      <div class="load-bar"><div id="load-fill"></div></div>
+      <div id="load-text">REWINDING TAPE…</div>
+    </div>
+  </div>
+
+  <!-- click to (re)enter pointer lock -->
+  <div id="gate" class="overlay hidden"><div class="gate-box"><div class="gate-title">CLICK TO CONTINUE</div><div class="gate-sub">mouse to look · WASD to move · E to interact</div></div></div>
+
+  <!-- main menu, drawn over the live house -->
+  <div id="menu" class="overlay hidden">
+    <div class="menu-left">
+      <h1 class="title" data-text="THE FRONT ROOMS">THE FRONT ROOMS</h1>
+      <div class="tagline">level one · <i>the front room</i></div>
+      <div class="field"><label>NAME</label><input id="name" maxlength="14" placeholder="your name" autocomplete="off" /></div>
+      <button id="btn-solo" class="btn primary">▶ PLAY SOLO</button>
+      <div class="coop">
+        <div class="coop-head">CO-OP <span id="net-status">connecting…</span></div>
+        <div class="row"><button id="btn-host" class="btn">HOST A ROOM</button></div>
+        <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" /><button id="btn-join" class="btn">JOIN</button></div>
+        <div class="note">Share the 4-letter code. Up to 6 players, one shared house: items, doors, power and the clock are shared.</div>
+      </div>
+      <div class="settings">
+        <div class="row"><label>GRAPHICS</label><select id="quality"><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option><option value="ultra">ULTRA</option></select></div>
+        <div class="row"><label>VOLUME</label><input id="volume" type="range" min="0" max="1" step="0.05" /></div>
+        <div class="row"><label>MOUSE</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05" /></div>
+      </div>
+    </div>
+    <div class="menu-right">
+      <div class="board-head">FASTEST ESCAPES</div>
+      <ol id="board"><li>loading…</li></ol>
+      <div class="foot">headphones recommended · no monsters · just rooms</div>
+    </div>
+  </div>
+
+  <!-- lobby -->
+  <div id="lobby" class="overlay hidden">
+    <div class="lobby-box">
+      <div class="lobby-code">ROOM <span id="lobby-code">----</span></div>
+      <div class="lobby-link" id="lobby-link"></div>
+      <ul id="lobby-players"></ul>
+      <button id="btn-start" class="btn primary">▶ START</button>
+      <button id="btn-leave" class="btn">LEAVE</button>
+      <div class="note" id="lobby-note">Waiting for the host to start…</div>
+    </div>
+  </div>
+
+  <!-- pause -->
+  <div id="pause" class="overlay hidden">
+    <div class="pause-box">
+      <div class="pause-title">PAUSE ❚❚</div>
+      <button id="btn-resume" class="btn primary">RESUME</button>
+      <button id="btn-quit" class="btn">QUIT TO MENU</button>
+      <div class="settings">
+        <div class="row"><label>GRAPHICS</label><select id="quality2"><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option><option value="ultra">ULTRA</option></select></div>
+        <div class="row"><label>VOLUME</label><input id="volume2" type="range" min="0" max="1" step="0.05" /></div>
+        <div class="row"><label>MOUSE</label><input id="sens2" type="range" min="0.3" max="2.5" step="0.05" /></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- end -->
+  <div id="end" class="overlay hidden">
+    <div class="end-box">
+      <div class="end-title">YOU GOT OUT</div>
+      <div class="end-sub">level 1 complete</div>
+      <div class="end-stats" id="end-stats"></div>
+      <div class="end-tease">…didn't you?</div>
+      <button id="btn-again" class="btn primary">BACK TO MENU</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
