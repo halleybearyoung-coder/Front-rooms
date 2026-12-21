@@ -93,7 +93,7 @@ export class Level2 extends LevelBase {
     this.hit('fob', V(0.95, 0.08, 5.9), V(0.5, 0.3, 0.5), () => (S().fob === 'none' ? 'Pick up the key fob' : null), () => this.takeFob());
     this.hit('frontdoor', V(0, 1.1, 1.2), V(1.2, 2.3, 0.2), () => 'Try the front door', () => { A.rattle(P.arrive.pos); this.say('Locked. You walk around behind it. There is no behind it. Just a door, standing in the rain.'); });
     this.hit('note', V(-0.62, 1.5, 7.84), V(0.55, 0.72, 0.1), () => 'Read the note', () => this.read(V(-0.62, 1.5, 7.24), V(-0.62, 1.48, 7.85), 'NIGHT SHIFT RULES'));
-    this.hit('rates', V(1.25, 1.55, 7.85), V(1.1, 1.35, 0.1), () => 'Read the rate board', () => this.read(V(1.25, 1.55, 6.8), V(1.25, 1.53, 7.85), 'PARKING RATES'));
+    this.hit('rates', V(1.25, 1.55, 7.85), V(1.1, 1.35, 0.1), () => 'Read the rate board', () => { this.read(V(1.25, 1.55, 6.8), V(1.25, 1.53, 7.85), 'PARKING RATES'); this.rateNote(); });
     this.hit('pay', V(0, 1.1, 7.9), V(0.72, 1.7, 0.6), () => (S().pass !== 'none' ? 'Pay station' : 'Use the pay station'), () => this.usePay());
     this.hit('cabinet', V(-15, 1.5, -21.88), V(1.1, 1.2, 0.3), () => this.cabinetLabel(), () => this.useCabinet());
     this.hit('booth', V(7.42, 1.15, 17.42), V(0.95, 2.1, 0.14), () => (S().boothOpen ? null : 'Open the booth'), () => this.useBooth());
@@ -218,6 +218,10 @@ export class Level2 extends LevelBase {
   }
 
   // ===================================================================== using things
+  // hours are counted for you: 9:40 PM to 3:33 AM is a rotten sum to do with something standing behind you
+  rateNote() { const R = this.rate; this.ratesRead = true; this.note('rates', `Parking: <b>$${R.first}</b> first hour, <b>$${R.add}</b> each extra hour, <b>$${R.night}</b> if you stay past midnight.`); }
+  save() { return { ...super.save(), rates: !!this.ratesRead }; }
+  restore(d) { super.restore(d); this.ratesRead = !!d.rates; }
   read(pos, look, title) { this.enterFocus('read', pos, look); this.g.ui.focusPanel(title, '', 'E or Q — step back'); }
   async takeFob() {
     this.set('fob', 'inv'); this.g.audio.pickup(); await this.inspect('fob'); this.say('Press R to use the fob. Listen for the answer.', 4600);
@@ -304,7 +308,7 @@ export class Level2 extends LevelBase {
         'A / D — choose a breaker · W / S — flip it<br>E — throw the main · Q — step back');
     } else if (f.kind === 'pay') {
       this.drawPay(f.msg);
-      ui.focusPanel('PAY STATION', `<div class="ctl"><span>YOUR TICKET</span><span>in at ${this.inText}</span></div><div class="ctl"><span>YOU OWE</span><span class="val">$${f.entry || '_'}</span></div>`, '0–9 — type · BACKSPACE — delete<br>ENTER — pay · Q — step back');
+      ui.focusPanel('PAY STATION', `<div class="ctl"><span>YOUR TICKET</span><span>in at ${this.inText}</span></div>${this.ratesRead ? `<div class="note" style="text-align:left;line-height:1.5">${this.hours} hours, counting the part hour<br>first hour: $${this.rate.first}<br>${this.hours - 1} more at $${this.rate.add} each<br>past midnight: $${this.rate.night}</div>` : '<div class="note">The rates are on the board next to the shop door.</div>'}<div class="ctl"><span>YOU OWE</span><span class="val">$${f.entry || '_'}</span></div>`, '0–9 — type · BACKSPACE — delete<br>ENTER — pay · Q — step back');
     }
   }
   leaveFocus() { if (this.focus && this.focus.kind === 'breakers') this.breakerMem = this.focus.on; const pay = this.focus && this.focus.kind === 'pay'; super.leaveFocus(); if (pay) this.drawPay(); }
@@ -334,6 +338,7 @@ export class Level2 extends LevelBase {
   async throwMain() {
     const f = this.focus, P = this.P.panel, A = this.g.audio; if (f.busy) return; f.busy = true;
     await this.tween(0.22, (k) => { P.main.rotation.x = 1.0 - 1.7 * k; }); A.thud(P.pos, 0.6);
+    if (f.load !== this.target) this.note('main', `The main breaker holds at exactly <b>${this.target}</b>.`);
     if (f.load === this.target) { this.breakerMem = f.on; this.leaveFocusSilently(); this.set('lotPower', true); this.powerCutscene(); return; }
     await this.wait(0.35);
     if (f.load > this.target) { // over: everything that was still working goes dark for a while

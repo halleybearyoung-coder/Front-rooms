@@ -19,6 +19,7 @@ export class LevelBase {
     this.time = 0;
     this.running = false;
     this.models = {};
+    this.notes2 = new Map(); // the notebook: clues you have already seen, written down for you
     this.inspectLight = new THREE.PointLight(0xfff2e0, 0, 2.5, 2);
     scene.add(this.inspectLight);
   }
@@ -39,6 +40,7 @@ export class LevelBase {
     this.S[k] = v;
     this.react(k, v, prev, true);
     if (this.g.net && this.g.net.online) this.g.net.setState({ [k]: v });
+    if (this.g.autosave) this.g.autosave();
   }
   applyRemote(obj) {
     for (const [k, v] of Object.entries(obj || {})) {
@@ -49,6 +51,22 @@ export class LevelBase {
     }
   }
   react() {}
+
+  // ------------------------------------------------------------------ notebook
+  // note('clock', 'The TV says 5:45') — same key again replaces the line
+  note(key, html, quiet = false) {
+    if (this.notes2.get(key) === html) return; const fresh = !this.notes2.has(key); this.notes2.set(key, html); this.g.ui.notes([...this.notes2.values()], fresh && !quiet);
+    if (this.g.autosave) this.g.autosave();
+  }
+  unnote(key) { if (this.notes2.delete(key)) this.g.ui.notes([...this.notes2.values()], false); }
+  noted(key, lead = '✎ ') { const n = this.notes2.get(key); return n ? `<div class="note">${lead}${n}</div>` : ''; }
+
+  // ------------------------------------------------------------------ save games (solo)
+  save() { return { S: { ...this.S }, notes: [...this.notes2], torch: this.hasTorch, deaths: this.deaths || 0 }; }
+  restore(d) {
+    this.applyRemote(d.S); this.deaths = d.deaths || 0; if (this.catchUp) this.catchUp();
+    this.notes2 = new Map(d.notes || []); this.g.ui.notes([...this.notes2.values()], false);
+  }
 
   // ------------------------------------------------------------------ small helpers
   say(text, ms = 3600) { this.g.ui.say(text, ms); }

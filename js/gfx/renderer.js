@@ -12,6 +12,8 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { FilmShader } from './shaders.js';
 import { setAnisotropy, setTextureScale } from './textures.js';
 import { LiteSwap } from './lite.js';
+import { guessQuality } from '../safety.js';
+import { upgradeShading, GRADES } from './shading.js';
 
 export const QUALITY = {
   // Chromebook mode: half resolution, no post-processing, no PBR, one static shadow map
@@ -22,21 +24,23 @@ export const QUALITY = {
   ultra: { ratio: 2.0, msaa: 4, ao: true, shadowRes: 4096, bloom: true, shafts: true, mirror: 768, reflect: 0.75, rain: 4500, label: 'ULTRA' },
 };
 
-// Chromebooks get Chromebook mode by default; anyone can switch it on or off in the menu.
-export function defaultQuality() {
+const STEPS = ['low', 'medium', 'high', 'ultra'];
+// A preset somebody picked always wins; otherwise go by the graphics chip (Chromebooks get Chromebook mode).
+export function defaultQuality(gl) {
   const saved = localStorage.getItem('fr_quality');
   if (saved && QUALITY[saved]) return saved;
-  return /\bCrOS\b/.test(navigator.userAgent) ? 'xlow' : 'high';
+  return guessQuality(gl);
 }
 
 export class Gfx {
   constructor(container) {
-    this.qualityName = defaultQuality();
-    this.q = QUALITY[this.qualityName];
+    RectAreaLightUniformsLib.init(); upgradeShading();
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }));
+    this.auto = !localStorage.getItem('fr_quality'); // nobody has chosen: free to ease down if it runs badly
+    this.qualityName = defaultQuality(r.getContext());
+    this.q = QUALITY[this.qualityName]; this.dyn = 1;
     setTextureScale(this.q.lite ? 0.25 : 1);
     this.texLite = !!this.q.lite; // what the textures were built for
-    RectAreaLightUniformsLib.init();
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
@@ -66,7 +70,7 @@ export class Gfx {
     // light cones, glass, halos and fences must not write into the AO depth, or they shade whatever is behind them
     this.gtao.overrideVisibility = function () {
       const cache = this._visibilityCache;
-      this.scene.traverse((o) => { cache.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (o.isMesh && o.material && (o.material.transparent || o.material.userData.noAO))) o.visible = false; });
+      this.scene.traverse((o) => { cache.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (o.isMesh && o.material && !Array.isArray(o.material) && (o.material.transparent || o.material.userData.noAO))) o.visible = false; });
     };
     this.gtao.blendIntensity = 0.85;
     this.gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
@@ -90,10 +94,14 @@ export class Gfx {
     this.applyQuality();
   }
 
-  setQuality(name) {
+  // one preset down, without making it the player's saved choice
+  lower() { const i = STEPS.indexOf(this.qualityName); if (i <= 0) return false; this.setQuality(STEPS[i - 1], false); return true; }
+  // draw fewer pixels (0.6 … 1 of the preset's resolution)
+  setScale(k) { this.dyn = k; this.resize(); }
+  setQuality(name, keep = true) {
     this.qualityName = name;
-    this.q = QUALITY[name];
-    localStorage.setItem('fr_quality', name);
+    this.q = QUALITY[name]; this.dyn = 1;
+    if (keep) { this.auto = false; localStorage.setItem('fr_quality', name); }
     this.applyQuality();
     this.resize();
     if (this.onQuality) this.onQuality(this.q);
@@ -108,7 +116,7 @@ export class Gfx {
     const type = this.q.lite ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     if (this.renderer.shadowMap.type !== type) {
       this.renderer.shadowMap.type = type;
-      this.scene.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; o.shadow.needsUpdate = true; } });
+      this.scene.traverse((o) => { if (o.isMesh && o.material) for (const m of [o.material].flat()) m.needsUpdate = true; if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; o.shadow.needsUpdate = true; } });
     }
     document.body.classList.toggle('lite', !!this.q.lite);
     if (!this.q.lite) { this.lite.restore(this.scene); this.renderer.domElement.style.transform = ''; }
@@ -121,9 +129,10 @@ export class Gfx {
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     // ratio is in CSS pixels; never exceed the display's real density
-    this.pixelRatio = Math.max(0.5, Math.min(this.q.ratio, window.devicePixelRatio || 1, 2));
+    const w0 = Math.max(1, w), h0 = Math.max(1, h), cap = Math.sqrt(5.2e6 / (w0 * h0)); // never more than 5 megapixels, however big the screen
+    this.pixelRatio = Math.max(0.4, Math.min(this.q.ratio, window.devicePixelRatio || 1, 2, cap) * this.dyn);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h);
     // lite mode never touches the composer, so keep its render targets tiny
@@ -181,12 +190,22 @@ export class Gfx {
     hide.forEach((o, i) => (o.visible = vis[i]));
   }
 
+  grade(no) { const g = GRADES[no] || GRADES[1], u = this.film.uniforms; u.tintLo.value.set(...g.lo); u.tintHi.value.set(...g.hi); u.sat.value = g.sat; u.contrast.value = g.con; }
+  // how far the picture slid since the last frame, for motion blur (a cut is not a pan)
+  panVelocity() {
+    const c = this.camera, p = this._pf || (this._pf = new THREE.Vector3()), v = this.film.uniforms.vel.value, n = this._nf || (this._nf = new THREE.Vector3()); n.copy(p).project(c); const back = this._pw && n.z < 1 && Math.abs(n.x) < 0.5 && Math.abs(n.y) < 0.5;
+    v.set(back ? n.x * 0.5 : 0, back ? n.y * 0.5 : 0); const l = v.length(); if (l > 0.12) v.set(0, 0); else if (l > 0.035) v.multiplyScalar(0.035 / l); v.multiplyScalar(0.55); this._pw = true;
+    p.set(0, 0, -1).applyQuaternion(c.quaternion).multiplyScalar(40).add(c.position);
+  }
+  dropProbes(M) { for (const [room, rt] of Object.entries(this.probes || {})) { for (const m of M.probe[room] || []) m.envMap = null; rt.dispose(); } this.probes = {}; }
+
   render(dt, t) {
     this.frame++;
     const u = this.film.uniforms;
     u.time.value = t;
     if (this.preRender) this.preRender(this.q);
     if (this.q.lite) { this.renderLite(u); return; }
+    this.camera.updateMatrixWorld(); this.panVelocity();
     this.composer.render(dt);
   }
   // No post chain: fades, flashes and glitches become a DOM overlay and a CSS nudge.

@@ -30,6 +30,7 @@ export class UI {
     setTimeout(() => { o.innerHTML = text; o.style.opacity = 1; }, 350);
   }
   toast(text, ms = 3800) {
+    if (this.mute) return;
     const d = document.createElement('div');
     d.className = 'toast'; d.textContent = text;
     this.el.toasts.appendChild(d);
@@ -65,6 +66,13 @@ export class UI {
     clearTimeout(this._hintT);
     this._hintT = setTimeout(() => h.classList.add('hidden'), 9000);
   }
+  // the notebook: clues that write themselves down. N folds it open and shut.
+  notes(list, fresh = false) {
+    const n = this.el.notes || (this.el.notes = $('notes')); if (!n) return; this._notes = list;
+    n.classList.toggle('hidden', !list.length); n.innerHTML = `<div class="head"><b>N</b> NOTES (${list.length})</div><div class="list">${list.map((x) => `<div>${x}</div>`).join('')}</div>`;
+    if (fresh) { n.classList.add('open'); clearTimeout(this._notesT); this._notesT = setTimeout(() => { if (!this.notesPinned) n.classList.remove('open'); }, 6500); }
+  }
+  toggleNotes() { const n = this.el.notes || $('notes'); if (!n || !this._notes || !this._notes.length) { this.toast('Nothing written down yet.', 2200); return; } this.notesPinned = !n.classList.contains('open'); n.classList.toggle('open', this.notesPinned); clearTimeout(this._notesT); }
   focusPanel(title, html, help) {
     const f = this.el.focus;
     if (title === null) { f.classList.add('hidden'); return; }
@@ -83,6 +91,7 @@ export class UI {
   // ---------------------------------------------------------------- inventory with real 3D icons
   icon(id, object) {
     if (this.icons[id]) return this.icons[id];
+    clearTimeout(this._iconT); this._iconT = setTimeout(() => this.freeIcons(), 20000);
     if (!this.iconRenderer) {
       this.iconRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       this.iconRenderer.setSize(136, 136);
@@ -107,6 +116,7 @@ export class UI {
     this.icons[id] = url;
     return url;
   }
+  freeIcons() { const r = this.iconRenderer; if (!r) return; this.iconRenderer = null; r.dispose(); r.forceContextLoss(); }
   inventory(items) {
     const key = items.map((i) => i.id + i.name).join(',');
     if (key === this._inv) return;

@@ -6,6 +6,7 @@ import { buildHouse } from './house.js';
 import { buildProps } from './props.js';
 import { Lighting } from './lighting.js';
 import { FX } from './fx.js';
+import { buildDetails } from './details.js';
 import { Reflector, reflUniforms, glossy, glowSprite } from '../gfx/reflect.js';
 
 export async function buildWorld(gfx, progress) {
@@ -19,7 +20,7 @@ export async function buildWorld(gfx, progress) {
   progress('house');
   buildHouse(ctx);
   progress('furniture');
-  const P = buildProps(ctx);
+  const P = buildProps(ctx); buildDetails(ctx);
   ctx.static = ctx.b.build(scene);
   progress('lights');
   const lights = new Lighting(ctx, P);

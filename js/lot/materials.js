@@ -37,16 +37,16 @@ function wetGround(shared, { map = null, normalMap = null, paint = null } = {}) 
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 gp = vWP.xz;
         float gLo = wfbm(gp*0.17 + 3.0), gMid = wfbm(gp*0.9);
-        float pud = smoothstep(0.545, 0.60, wfbm(gp*0.21 + 40.0) + (gMid-0.5)*0.10);   // standing water
-        float damp = smoothstep(0.35, 0.6, gLo);
+        float pud = smoothstep(0.505, 0.575, wfbm(gp*0.21 + 40.0) + (gMid-0.5)*0.10);   // standing water
+        float damp = 0.35 + 0.65*smoothstep(0.26, 0.56, gLo);
         ${paint ? `
         float wear = wfbm(gp*5.0)*0.6 + wn(gp*31.0)*0.4;
         diffuseColor.a *= smoothstep(0.36, 0.52, wear) * 0.82 * (1.0 - pud*0.55);
         diffuseColor.rgb = vec3(0.50,0.49,0.44) * (0.7 + 0.5*gMid);` : `
-        diffuseColor.rgb *= 0.62 + 0.75*gLo;`}
+        diffuseColor.rgb *= 0.55 + 0.62*gLo;`}
         diffuseColor.rgb *= mix(1.0, 0.62, damp);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.32, pud);`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(0.82, 0.46, damp), 0.045, pud);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(0.78, 0.34, damp), 0.045, pud);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 rip = ripples(gp, uTime) * uRain * exp(-length(vViewPosition)*0.10);
         vec3 gUp = normalize((viewMatrix*vec4(rip.x*0.16, 1.0, rip.y*0.16, 0.0)).xyz);
@@ -64,7 +64,7 @@ function wetGround(shared, { map = null, normalMap = null, paint = null } = {}) 
           vec3 smear = vec3(0.0); float jit = wh(gl_FragCoord.xy*0.071);
           for (int i=0;i<6;i++){ float f = (float(i)+jit)/6.0 - 0.5; smear += texture2D(tRefl, ruv + vec2(bump.x*0.05 + (wh(gl_FragCoord.xy*0.013+float(i))-0.5)*0.012, f*0.16)).rgb; }
           smear /= 6.0;
-          vec3 refl = mix(smear*(0.05 + 0.42*fres)*(0.35+0.65*damp), sharp*(0.16 + 0.84*fres), pud);
+          vec3 refl = mix(smear*(0.10 + 0.72*fres)*(0.35+0.65*damp), sharp*(0.16 + 0.84*fres), pud);
           outgoingLight += min(refl, vec3(6.0))${paint ? ' * 0.5' : ''};
         }
         #include <opaque_fragment>`);

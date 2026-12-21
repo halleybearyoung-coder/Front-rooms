@@ -24,7 +24,7 @@ const ITEMS = {
 };
 const DEFAULTS = { mKey: 'none', mOpen: false, mCase: false, mWheel: 'none', mRing: 0, mStaff: 'none', mPump: false, mFit: false, mV0: 0, mV1: 0, mV2: 0, mDrain: false, mGone: false };
 // how far each thing carries, in metres
-const LOUD = { carpet: { walk: 2.5, run: 7.5, crouch: 0 }, tile: { walk: 5.0, run: 12.5, crouch: 1.0 }, door: 3.5, dial: 1.2, open: 7, valve: 4.2, bell: 32, jingle: 4.2, soft: 1.3, peep: 0 };
+const LOUD = { carpet: { walk: 2.5, run: 7.5, crouch: 0 }, tile: { walk: 5.0, run: 12.5, crouch: 1.0 }, door: 3.5, dial: 1.2, open: 7, valve: 4.2, turn: 1.6, bell: 32, jingle: 4.2, soft: 1.3, peep: 0 };
 const LOUDEST = 12.5;
 const GUESTS = ['M. Aldous', 'The Whitlock family', 'D. Pryce', 'E. Marrow', 'Mr & Mrs Lull', 'C. Tamsin', 'R. Osgood', 'V. Hale'];
 const PEEP = ['The bed is made. The lamp is on. Nobody has ever slept in here.', 'Every drawer is open. Every drawer is full of towels.', 'The television is showing this corridor. It is showing your back.', 'The bed is unmade. Something is under the covers, breathing very slowly.'];
@@ -53,9 +53,9 @@ export class Level3 extends LevelBase {
   // ===================================================================== things to touch
   build() {
     const P = this.P, S = () => this.S, A = this.g.audio;
-    this.hit('book', P.bookPos.clone(), V(0.7, 0.16, 0.5), () => 'Read the guest book', () => this.read(V(-4.16, 1.6, 2.98), V(-4.17, 1.1, 2.655), 'GUEST BOOK'));
+    this.hit('book', P.bookPos.clone(), V(0.7, 0.16, 0.5), () => 'Read the guest book', () => { this.read(V(-4.16, 1.6, 2.98), V(-4.17, 1.1, 2.655), 'GUEST BOOK'); this.note('room', `Your room is <b>${ROOMS[this.room].n}</b>. The keys are behind the desk.`); });
     this.hit('bell', V(-3.3, 1.15, 2.72), V(0.2, 0.18, 0.2), () => 'Ring the bell', () => { A.ding(P.bell.position); this.tween(0.25, (k) => { P.bell.btn.position.y = 0.06 - 0.008 * Math.sin(k * PI); }); this.sound(-3.3, 3.2, LOUD.bell); this.say(this.S.mCase ? 'It rings through the whole building.' : 'It rings through the whole building. Nobody comes. Something, somewhere, stops moving.', 4200); });
-    this.hit('wake', P.wakePos.clone(), V(0.7, 0.85, 0.14), () => 'Read the board', () => this.read(V(-2.5, 1.84, 1.02), V(-2.5, 1.84, 0.1), 'WAKE-UP CALLS'));
+    this.hit('wake', P.wakePos.clone(), V(0.7, 0.85, 0.14), () => 'Read the board', () => { this.read(V(-2.5, 1.84, 1.02), V(-2.5, 1.84, 0.1), 'WAKE-UP CALLS'); this.note('wake', `Wake-up calls, earliest first: ${this.wakes.filter((q) => !q.off).sort((a, b) => a.m - b.m).map((q) => `${Math.floor(q.n / 10)}<b>${q.n % 10}</b>`).join(', ')}`); });
     P.keys.forEach((k, i) => this.hit(`key${i}`, k.position.clone().add(V(0, 0.02, 0.02)), V(0.3, 0.3, 0.16), () => (S().mKey === 'none' ? `Take key ${ROOMS[i].n}` : null), () => this.takeKey(i)));
     this.hit('deskphone', P.deskPhonePos.clone(), V(0.3, 0.2, 0.3), () => (this.ringT > 0 ? 'Pick up' : 'Pick up the phone'), () => { if (this.ringT > 0) { this.onAnswer(); this.say('Your own breathing, a second late.'); } else this.say('No outside line. The only button that lights up is 0, and that is this phone.'); });
     this.hit('front', V(0, 1.2, 8), V(1.9, 2.3, 0.16), () => 'Try the front doors', () => { A.rattle(V(0, 1.1, 8)); this.here(LOUD.door); this.say('Locked behind you. The sign on the glass says CHECK OUT FIRST.', 4000); });
@@ -68,7 +68,7 @@ export class Level3 extends LevelBase {
     this.hit('pump', V(-1.44, 1.1, -22.5), V(0.14, 2.1, 0.92), () => (S().mPump ? null : S().mStaff === 'inv' ? 'Unlock the pump room' : 'Try the staff door'), () => this.usePumpDoor());
     this.hit('cart', V(-0.29, 0.92, 0.5), V(0.42, 0.5, 0.42), () => this.cartLabel(), () => this.takeStaff(), P.cart.root);
     this.hit('rules', P.rules.clone(), V(0.12, 1.1, 0.9), () => 'Read the pool rules', () => this.read(V(2.75, 1.7, -19.9), V(1.6, 1.68, -19.9), 'POOL RULES'));
-    P.depth.forEach((q, i) => { const x = [7.3, 10.2, 13.1][i]; for (const z of [POOL.z1 + 0.62, POOL.z0 - 0.62]) this.hit(`depth${i}`, V(x, 0.05, z), V(0.9, 0.12, 0.42), () => `Read the ${q.label.toLowerCase()} depth`, () => this.say(`${q.label}: <b>${this.targets[i]} FT</b>`, 3600)); });
+    P.depth.forEach((q, i) => { const x = [7.3, 10.2, 13.1][i]; for (const z of [POOL.z1 + 0.62, POOL.z0 - 0.62]) this.hit(`depth${i}`, V(x, 0.05, z), V(0.9, 0.12, 0.42), () => `Read the ${q.label.toLowerCase()} depth`, () => { this.say(`${q.label}: <b>${this.targets[i]} FT</b>`, 3600); this.depthSeen.add(i); this.depthNote(); }); });
     this.hit('water', V(9.5, -0.1, -24.5), V(9.8, 0.1, 7.8), () => (S().mDrain ? null : 'Get in the water'), () => this.say('No. Not with that door at the bottom of it, and not with that much splashing.', 4200));
     this.hit('wallphone', P.wallPhonePos.clone(), V(0.16, 0.36, 0.3), () => this.phoneLabel(), () => this.dial());
     P.valves.forEach((v, i) => this.hit(`valve${i}`, V(v.x, 1.4, -24.75), V(0.5, 1.0, 0.3), () => (S().mDrain ? null : i === 1 && !S().mFit ? (S().mWheel === 'inv' ? 'Fit the valve wheel' : 'Look at the bare spindle') : 'Turn the valves'), () => this.useValves(i)));
@@ -84,20 +84,23 @@ export class Level3 extends LevelBase {
     // wake-up calls: three rooms, three times; the order of the times is the combination. One more is crossed out.
     const wk = shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4), mins = []; while (mins.length < 4) { const m = 4 * 60 + 5 * pick(40); if (mins.every((q) => Math.abs(q - m) > 9)) mins.push(m); } this.wakes = wk.map((i, k) => ({ n: ROOMS[i].n, m: mins[k], off: k === 3 })); this.combo = this.wakes.filter((w) => !w.off).sort((a, b) => a.m - b.m).map((w) => w.n % 10);
     this.dials = [pick(10), pick(10), pick(10)]; if (this.dials.join() === this.combo.join()) this.dials[0] = (this.dials[0] + 3) % 10;
-    // valves: each turns its own gauge two notches and its neighbours one. Only one setting gives the painted depths
-    do { this.answer = [pick(5), pick(5), pick(5)]; this.targets = this.read3(...this.answer); } while (Math.min(...this.targets) < 3 || new Set(this.targets).size < 3 || this.answer.every((v) => v === this.answer[0]));
+    // valves: each turns its own gauge, a foot at a time, to the depth painted on that part of the pool
+    this.answer = this.targets = [3 + pick(2), 5 + pick(3), 8 + pick(3)]; this.depthSeen = new Set();
     // what is behind the other peepholes
     this.behind = {}; others.forEach((i, k) => { this.behind[i] = k === 0 ? 'guest' : PEEP[(k - 1) % PEEP.length]; }); this.guestRoom = others[0]; this.peeps = 0;
     this.items.mKey = { ...ITEMS.mKey, desc: `Room ${R.n}. The brass is worn to the shape of your thumb.` }; { const m = roomKey(this.M, R.n); this.models.mKey = m; delete this.g.ui.icons.l3mKey; }
     this.names = names; this.drawBook(); this.drawWake(); this.drawDepths(); P.valves.forEach((v) => this.drawGauge(v)); this.drawNotice(R);
     P.suitcase.root.position.copy(R.bed).setY(0.615); P.suitcase.root.rotation.y = (R.s > 0 ? -1 : 1) * 0.5; R.lamp.level = 1; P.suitcase.dials.forEach((d, i) => { d.userData.to = d.rotation.x = this.dialRot(this.dials[i]); }); this.ai.hide(); this.world();
   }
-  read3(a, b, c) { return [2 * a + b, a + 2 * b + c, b + 2 * c]; }
+  read3(a, b, c) { return [a, b, c]; }
   dialRot(d) { return ((d + 2) / 10) * PI * 2 - PI / 2; }
   world() {
     const S = this.S, P = this.P; P.keys.forEach((k, i) => { k.visible = !(i === this.room && S.mKey !== 'none'); }); this.openDoor(P.roomDoors[this.room], S.mOpen, `r${ROOMS[this.room].n}`, true, 1.75); this.openDoor(P.pumpDoor, S.mPump, 'pump', true, 1.7); P.suitcase.lid.rotation.x = S.mCase ? -1.9 : 0; P.suitcase.wheel.visible = S.mCase && S.mWheel === 'none'; P.valves[1].wheel.visible = S.mFit; P.cart.keys.visible = S.mStaff === 'none'; P.lever.rotation.x = S.mDrain ? 1.2 : -0.25; this.level(S.mDrain ? 1 : 0); P.poolBlock.off = S.mDrain; this.ai.buildGrid(); this.drawValves(); this.L.markShadows();
   }
   openDoor(d, on, zone, now = false, a = 1.75) { d.collider.off = on; if (on) this.L.open.add(zone); else this.L.open.delete(zone); if (now) d.pivot.rotation.y = on ? a : 0; else if (on) this.tween(1.25, (k) => { d.pivot.rotation.y = a * k; }).then(() => { this.L.markShadows(); this.ai.buildGrid(); }); }
+  depthNote() { this.note('depths', `Pool depths: ${['shallow', 'middle', 'deep'].map((n, i) => `${n} <b>${this.depthSeen.has(i) ? this.targets[i] : '?'}</b>`).join(', ')}`); }
+  save() { return { ...super.save(), depths: [...this.depthSeen] }; }
+  restore(d) { super.restore(d); this.depthSeen = new Set(d.depths || []); }
   // k: 0 full … 1 empty
   level(k) { const y = POOL.level + (POOL.deep - 0.2 - POOL.level) * k, P = this.P; this.M.pool.pLevel.value = k >= 1 ? -9 : y; P.water.position.y = y; P.water.visible = k < 1; this.L.poolLevel = 1 - 0.62 * k; this.drained = k; }
 
@@ -114,7 +117,7 @@ export class Level3 extends LevelBase {
   }
   drawDepths() { this.P.depth.forEach((q, i) => { const c = q.mat.userData.ctx; c.fillStyle = '#e4e9de'; c.fillRect(0, 0, 512, 224); c.strokeStyle = '#8f9a92'; c.lineWidth = 3; for (let x = 0; x <= 512; x += 64) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 224); c.stroke(); } for (let y = 0; y <= 224; y += 64) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke(); } c.fillStyle = '#123c46'; c.textAlign = 'center'; c.font = 'bold 128px "Arial Narrow", Impact, sans-serif'; c.fillText(`${this.targets[i]} FT`, 256, 128); c.font = 'bold 50px "Arial Narrow", sans-serif'; c.fillText(q.label, 256, 194); weather(c, 512, 224, 0.5, 3 + i); q.mat.userData.tex.needsUpdate = true; }); }
   drawGauge(v) { const c = v.face.userData.ctx; c.clearRect(0, 0, 256, 256); c.fillStyle = '#e6e0cc'; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.strokeStyle = c.fillStyle = '#1b1812'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i <= 16; i++) { const a = PI * 0.75 + (i / 16) * PI * 1.5, l = i % 2 ? 9 : 18; c.lineWidth = i % 2 ? 3 : 5; c.beginPath(); c.moveTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118); c.lineTo(128 + Math.cos(a) * (118 - l), 128 + Math.sin(a) * (118 - l)); c.stroke(); if (i % 2 === 0) { c.font = 'bold 27px Arial, sans-serif'; c.fillText(i, 128 + Math.cos(a) * 80, 128 + Math.sin(a) * 80); } } c.font = 'bold 22px Arial, sans-serif'; c.fillText('FT', 128, 190); v.face.userData.tex.needsUpdate = true; }
-  drawValves() { const g = this.read3(this.S.mV0, this.S.mV1, this.S.mV2); this.P.valves.forEach((v, i) => { v.to = 0.75 * PI - (g[i] / 16) * 1.5 * PI; v.spin = -this.S[`mV${i}`] * 1.25; }); return g; }
+  drawValves() { const g = this.read3(this.S.mV0, this.S.mV1, this.S.mV2); this.P.valves.forEach((v, i) => { v.to = 0.75 * PI - (g[i] / 16) * 1.5 * PI; v.spin = -this.S[`mV${i}`] * 0.8; }); return g; }
   drawNotice(R) {
     const N = this.P.notice, c = N.mat.userData.ctx, w = 420, h = 560; c.fillStyle = '#e2dac0'; c.fillRect(0, 0, w, h); c.fillStyle = '#23201a'; c.textAlign = 'center'; c.font = 'bold 37px "Special Elite", serif'; c.fillText('NOTICE TO GUESTS', w / 2, 58); c.fillRect(34, 76, w - 68, 3); c.textAlign = 'left'; c.font = '25px "Special Elite", serif'; ['1. Housekeeping cannot', '   see you.', '2. Housekeeping can', '   hear you.', '3. Crouch. Keep to the', '   carpet.', '4. If she stops, you stop.', '5. Dial 0 to ring the', '   front desk. Someone', '   always answers it.'].forEach((t, i) => c.fillText(t, 30, 122 + i * 38)); c.fillStyle = '#7a1a14'; c.fillText('Check out is at 3:33.', 30, 526); weather(c, w, h, 0.4, 6); N.mat.userData.tex.needsUpdate = true;
     N.mesh.removeFromParent(); N.mesh.position.set(0.45, 1.5, -0.034); N.mesh.rotation.y = PI; this.P.roomDoors[this.room].pivot.add(N.mesh); void R;
@@ -162,15 +165,15 @@ export class Level3 extends LevelBase {
   // ===================================================================== close-up puzzles
   renderFocus() {
     const f = this.focus, ui = this.g.ui; if (!f) return;
-    if (f.kind === 'case') ui.focusPanel('THE SUITCASE', `<div class="ctl">${this.dials.map((d, i) => `<span class="val ${i === f.sel ? 'sel' : ''}">${d}</span>`).join('')}</div><div class="note">A luggage tag with your name on it: <i>"in the order they wake"</i></div>`, 'A / D — choose a dial · W / S — turn it<br>E — try the catches · Q — step back');
-    else if (f.kind === 'valves') { const g = this.drawValves(); ui.focusPanel('DRAIN VALVES', `<div class="ctl breakers">${['SHALLOW', 'MIDDLE', 'DEEP'].map((n, i) => `<span class="${i === f.sel ? 'sel' : ''}">${n}<br><b style="font-size:26px;color:#fff">${g[i]}</b> ft</span>`).join('')}</div><div class="note">The right depths are painted on the edge of the pool.</div>`, 'A / D — choose a valve · W / S — turn it<br>Q — step back, then pull the lever'); }
+    if (f.kind === 'case') ui.focusPanel('THE SUITCASE', `<div class="ctl">${this.dials.map((d, i) => `<span class="val ${i === f.sel ? 'sel' : ''}">${d}</span>`).join('')}</div><div class="note">A luggage tag with your name on it: <i>"in the order they wake"</i></div>${this.noted('wake')}`, 'A / D — choose a dial · W / S — turn it<br>E — try the catches · Q — step back');
+    else if (f.kind === 'valves') { const g = this.drawValves(); ui.focusPanel('DRAIN VALVES', `<div class="ctl breakers">${['SHALLOW', 'MIDDLE', 'DEEP'].map((n, i) => `<span class="${i === f.sel ? 'sel' : ''}">${n}<br><b style="font-size:26px;color:${this.depthSeen.has(i) && g[i] === this.targets[i] ? '#8fe08f' : '#fff'}">${g[i]}</b> ft${this.depthSeen.has(i) ? `<br><small>needs ${this.targets[i]}</small>` : ''}</span>`).join('')}</div>${this.depthSeen.size < 3 ? '<div class="note">The right depths are painted on the edge of the pool.</div>' : ''}`, 'A / D — choose a valve · W / S — turn it<br>Q — step back, then pull the lever'); }
   }
   focusKey(code) {
     const f = this.focus, A = this.g.audio; if (!f) return false; if (code === 'KeyQ' || code === 'Escape') { this.leaveFocus(); return true; } if (f.kind === 'read' || f.kind === 'peep') { if (code === 'KeyE' || code === 'Enter' || code === 'Space') { this.leaveFocus(); return true; } return false; }
     const L = code === 'KeyA' || code === 'ArrowLeft', R = code === 'KeyD' || code === 'ArrowRight', U = code === 'KeyW' || code === 'ArrowUp', D = code === 'KeyS' || code === 'ArrowDown'; if (L) f.sel = (f.sel + 2) % 3; else if (R) f.sel = (f.sel + 1) % 3;
     else if (f.kind === 'case' && (U || D)) { this.dials[f.sel] = (this.dials[f.sel] + (U ? 1 : 9)) % 10; A.wheel(this.P.suitcase.root.position); this.P.suitcase.dials[f.sel].userData.to = this.dialRot(this.dials[f.sel]); }
     else if (f.kind === 'case' && (code === 'KeyE' || code === 'Enter')) { this.tryCase(); return true; }
-    else if (f.kind === 'valves' && (U || D)) { const k = `mV${f.sel}`, v = this.S[k] + (U ? 1 : -1); if (v < 0 || v > 4) { A.click(V(-4.2, 1.2, -24.8)); return true; } this.set(k, v); A.valve(V(this.P.valves[f.sel].x, 1.2, -24.8)); this.here(LOUD.valve); const g = this.read3(this.S.mV0, this.S.mV1, this.S.mV2); if (g.every((q, i) => q === this.targets[i])) { A.unlock(V(-2.15, 1.3, -24.9)); this.say('Something in the wall lets go. The lever is free.', 3400); } } else return false;
+    else if (f.kind === 'valves' && (U || D)) { const k = `mV${f.sel}`, v = this.S[k] + (U ? 1 : -1); if (v < 0 || v > 12) { A.click(V(-4.2, 1.2, -24.8)); return true; } this.set(k, v); A.valve(V(this.P.valves[f.sel].x, 1.2, -24.8)); this.here(LOUD.turn); const g = this.read3(this.S.mV0, this.S.mV1, this.S.mV2); if (g.every((q, i) => q === this.targets[i])) { A.unlock(V(-2.15, 1.3, -24.9)); this.say('Something in the wall lets go. The lever is free.', 3400); } } else return false;
     this.renderFocus(); return true;
   }
   async tryCase() {
@@ -193,7 +196,8 @@ export class Level3 extends LevelBase {
     else if (k === 'mDrain' && v) { P.lever.rotation.x = 1.2; if (!local && live) { this.drainWorld(); note('THE POOL IS DRAINING.'); } }
     else if (k === 'mGone' && v) this.g.onEscape(local);
   }
-  catchUp() { this.world(); if (this.S.mCase) this.ai.start(this.S.mDrain ? [3.2, 0, -29.6] : null); }
+  resumePose() { this.respawn(); const T = this.g.player.torch; T.on = true; }
+  catchUp() { this.world(); if (this.S.mCase) this.openLinen(true); if (this.S.mCase) this.ai.start(this.S.mDrain ? [3.2, 0, -29.6] : null); }
   wakeKeeper() { this.ai.start(); this.L.cartLevel = 1; this.openLinen(true); }
   openLinen(now) { const d = this.P.linen; d.collider.off = true; if (now) d.pivot.rotation.y = 1.9; this.ai.buildGrid(); }
   drainWorld() { const P = this.P, A = this.g.audio; A.drain(V(13, -1, -24.5), 9); P.poolBlock.off = true; this.tween(9, (k) => { this.level(k); this.M.water.uniforms.stir.value = Math.min(1, k * 4) * (1 - k * 0.3); }, (k) => k).then(() => { this.M.water.uniforms.stir.value = 0; this.ai.free = true; this.ai.buildGrid(); if (this.ai.sim) this.ai.prowl(); this.g.reprobe(['pool']); }); }
@@ -277,7 +281,7 @@ export class Level3 extends LevelBase {
       staff: ['The pump room is staff only. She has the keys on her cart.', 'She lets go of the cart whenever she stops to knock. Follow her crouched, on the carpet. Or ring the front desk from a phone and she will go to answer it.', 'Dial 0 on the phone by your bed, wait for her to walk to the lobby, then crouch up to the cart and take the keys from its handle.'],
       pump: ['You have the staff keys.', 'The staff door is near the far end of the corridor, on the left.', 'Unlock the PUMP ROOM door opposite the pool.'],
       fit: ['One of the three valves is missing its wheel.', 'You have a valve wheel.', 'Fit the brass wheel to the middle valve on the back wall of the pump room.'],
-      valves: ['Each gauge has to show the depth of its part of the pool.', 'The depths are painted on tiles along both long edges of the pool. Every valve moves its own gauge by two and its neighbours by one.', `The gauges must read ${this.targets.join(', ')}. Turn the valves up ${this.answer.join(', ')} times from empty.`],
+      valves: ['Each gauge has to show the depth of its part of the pool.', 'The depths are painted on tiles along both long edges of the pool. Look at them and they go in your notes.', `Set the gauges to ${this.targets.join(', ')}.`],
       lever: ['All three gauges are right.', 'Something in the wall let go.', 'Pull the red lever on the right.'],
       door: ['There is a front door at the bottom of the pool.', 'Go down the steps at the shallow end. She is in there: crouch, tile is loud.', 'Walk down to the deep end, aim at the door in the floor and press E.'],
     });

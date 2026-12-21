@@ -25,5 +25,6 @@ export async function buildMotelWorld(gfx, M0, lotMaterials, progress = () => {}
   const cull = () => { const k = lights.zone + [...lights.open].join(); if (k === fx.cullKey) return; fx.cullKey = k; lights.markShadows(); const s = seenFrom(lights.zone, lights.open); for (const [z, g] of Object.entries(groups)) g.visible = s.has(z); P.suitcase.root.visible = [...s].some((z) => /^r1/.test(z)); const pool = s.has('pool'); P.sunk.root.visible = pool; fx.poolSeen = pool; };
   const useEnv = () => { const z = /^r1/.test(lights.zone) ? 'room' : lights.zone; if (z !== fx.zoneEnv && env[z]) { fx.zoneEnv = z; scene.environment = env[z].texture; scene.environmentIntensity = z === 'pool' ? 0.9 : z === 'out' ? 0.8 : 0.7; } };
   const up = lights.update.bind(lights); lights.update = (dt, t, cam) => { up(dt, t, cam || gfx.camera); cull(); useEnv(); };
-  return { scene, ctx, P, M, lights, fx, setQuality, probe, lotM: LM };
+  const dispose = () => { for (const k of Object.keys(env)) { env[k].dispose(); delete env[k]; } scene.environment = null; if (fx.cubeRT) fx.cubeRT.dispose(); };
+  return { scene, ctx, P, M, lights, fx, setQuality, probe, dispose };
 }

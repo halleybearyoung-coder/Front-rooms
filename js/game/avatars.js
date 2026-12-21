@@ -1,5 +1,6 @@
 // Other players in co-op: a simple coloured figure with a name tag and their own torch beam.
 import * as THREE from 'three';
+import { noMicro } from '../gfx/shading.js';
 
 export const COLORS = ['#e0b060', '#6fb0e0', '#e07a6a', '#8ad07a', '#c68ae0', '#e0e07a'];
 
@@ -34,7 +35,7 @@ export class Avatars {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
     tag.scale.set(0.6, 0.15, 1); tag.position.y = 1.96; tag.renderOrder = 10; g.add(tag);
-    this.scene.add(g);
+    this.scene.add(noMicro(g));
     return { g, head, legs, arms, lens, walk: 0, stride: 0, target: new THREE.Vector3(p.x || 0, 0, p.z || 0), yaw: p.yaw || 0, pitch: p.pitch || 0, flash: false, torch: null, seen: performance.now() };
   }
   sync(players, myUid) {

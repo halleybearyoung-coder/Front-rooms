@@ -9,11 +9,14 @@ import { Audio } from './game/audio.js';
 import { Level1 } from './game/level1.js';
 import { Level2 } from './game/level2.js';
 import { Level3 } from './game/level3.js';
+import { Level4 } from './game/level4.js';
 import { buildLotWorld } from './lot/world.js';
 import { buildMotelWorld } from './motel/world.js';
+import { buildMallWorld } from './mall/world.js';
 import { Avatars, COLORS } from './game/avatars.js';
 import { Hand } from './gfx/hand.js';
 import { Net } from './net.js';
+import { saves, freeScene, Governor, guardContext, crashes } from './safety.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -29,17 +32,27 @@ const game = {
   isHost() { return !net.online || game.host === net.uid; },
   reprobe(only) { if (!gfx.q.lite) stages[game.levelNo].probe(only); },
   onEscape(local) { ending(local); },
+  autosave() { game.dirty = true; },
 };
+if (DEBUG) saves.key = 'fr_save_debug'; // test runs must never touch somebody's real save
 window.game = game;
 // W, level and avatars always belong to the level being played; the other one waits in `stages`
 let W, player, director, level, avatars, hand;
 let probe = () => {};
 const stages = {};
-const LAST = 3, LEVEL_NAMES = { 1: 'the front room', 2: 'the parking lot', 3: 'the motel' }, WORDS = { 1: 'one', 2: 'two', 3: 'three' };
+// everything that differs from level to level, apart from the level itself
+const LEVELS = {
+  1: { name: 'the front room', word: 'one', foot: 'headphones recommended · nothing is chasing you yet', end: 'YOU GOT OUT', tease: '…didn\'t you?', joined: 'woke up on the couch', exposure: 1 },
+  2: { name: 'the parking lot', word: 'two', foot: 'headphones recommended · do not stare at them', end: 'YOU DROVE OUT', tease: 'the back seat is not empty.', joined: 'is in the parking lot', exposure: 1.3, steps: 10, last: 'watchers', cls: Level2, build: (prog) => buildLotWorld(gfx, game.W.M, prog) },
+  3: { name: 'the motel', word: 'three', foot: 'headphones essential · do not make a sound', end: 'YOU CHECKED OUT', tease: 'your room will be kept for you.', joined: 'has checked in', exposure: 1.15, steps: 14, last: 'housekeeping', cls: Level3, build: (prog) => buildMotelWorld(gfx, game.W.M, stages[2] && stages[2].W.M, prog) },
+  4: { name: 'the mall', word: 'four', foot: 'headphones recommended · do not look away', end: 'CLOSING TIME', tease: 'please do not touch the display.', joined: 'is in the mall', exposure: 1.1, steps: 10, last: 'mannequins', cls: Level4, build: (prog) => buildMallWorld(gfx, game.W.M, prog) },
+};
+const LAST = 4, ALL = [1, 2, 3, 4];
 let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getItem('fr_level') || 1) || 1));
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
+  window.__started = true;
   const steps = ['wallpaper', 'carpet', 'floorboards', 'ceiling', 'wood', 'brick', 'fabric', 'exterior', 'house', 'furniture', 'lights', 'shaders'];
   let n = 0;
   const prog = (label) => { n++; $('load-fill').style.width = `${Math.min(100, (n / steps.length) * 100)}%`; $('load-text').textContent = `${label.toUpperCase()}…`; };
@@ -64,13 +77,14 @@ let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getI
   // Chromebook mode has no reflections, so it has no use for the probes either
   probe = () => { if (!gfx.q.lite) stages[game.levelNo].probe(); };
   gfx.onQuality = (q) => { setQuality(q); W.lights.markShadows(); probe(); };
-  setQuality(gfx.q);
+  setQuality(gfx.q); gfx.grade(1);
+  guardContext(gfx.renderer.domElement, contextLost);
   prog('shaders');
   W.lights.update(0.016, 0);
   probe(); probe();
   // warm up every shader once so the first scare doesn't hitch
   gfx.renderer.compile(gfx.scene, gfx.camera);
-  game.mode = 'menu';
+  game.mode = 'menu'; window.__booted = true;
   setupMenu();
   $('loading').classList.add('done');
   setTimeout(() => { if (game.mode !== 'load') $('loading').style.display = 'none'; }, 900);
@@ -84,20 +98,27 @@ let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getI
 // Each level is its own scene, built the first time somebody goes there.
 async function enterLevel(no) {
   if (no === game.levelNo && stages[no]) { applyStage(no); return; }
+  const from = game.levelNo; avatars.clear();
   if (!stages[no]) {
     game.mode = 'load';
-    const el = $('loading'), steps = no === 3 ? 14 : 10; let n = 0;
+    const D = LEVELS[no], el = $('loading'); let n = 0;
     el.style.display = ''; el.classList.remove('done'); $('load-fill').style.width = '4%'; $('load-text').textContent = 'THE DOOR OPENS…';
     await new Promise((r) => setTimeout(r, 60));
-    const prog = (label) => { n++; $('load-fill').style.width = `${Math.min(100, (n / steps) * 100)}%`; $('load-text').textContent = `${label.toUpperCase()}…`; };
-    const old = gfx.scene, w = no === 3 ? await buildMotelWorld(gfx, game.W.M, stages[2] && stages[2].W.M, prog) : await buildLotWorld(gfx, game.W.M, prog);
-    prog(no === 3 ? 'housekeeping' : 'watchers'); await new Promise((r) => setTimeout(r, 0));
-    stages[no] = { W: w, level: new (no === 3 ? Level3 : Level2)(game, w), avatars: new Avatars(w.scene, w.lights.remoteTorches), scene: w.scene, torch: w.lights.torchPower, exposure: no === 3 ? 1.15 : 1.3, colliders: w.ctx.colliders, probe: w.probe };
-    // the last level won't be needed again: give its shadow maps back
-    old.traverse((o) => { if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
-  }
-  avatars.clear();
+    const prog = (label) => { n++; $('load-fill').style.width = `${Math.min(100, (n / D.steps) * 100)}%`; $('load-text').textContent = `${label.toUpperCase()}…`; };
+    release(from); // before building, so two levels never sit in graphics memory at once
+    const w = await D.build(prog);
+    prog(D.last); await new Promise((r) => setTimeout(r, 0));
+    stages[no] = { W: w, level: new D.cls(game, w), avatars: new Avatars(w.scene, w.lights.remoteTorches), scene: w.scene, torch: w.lights.torchPower, exposure: D.exposure, colliders: w.ctx.colliders, probe: w.probe };
+  } else release(from);
   applyStage(no);
+  if (from > 1 && from !== no) delete stages[from]; // nobody walks backwards: let its canvases and geometry go too
+}
+// Give a finished level's graphics memory back. Level 1 stays built (later levels borrow its materials) but leaves the GPU.
+function release(no) {
+  const st = stages[no]; if (!st) return;
+  st.W.setQuality({ ...gfx.q, reflect: 0 }); hand.root.removeFromParent(); hand.glow.removeFromParent();
+  if (no === 1) gfx.dropProbes(st.W.M); if (st.W.dispose) st.W.dispose();
+  freeScene(st.scene); gfx.renderer.renderLists.dispose();
 }
 const hideHand = (w) => { for (const o of [hand.root, hand.glow]) if (!w.fx.hideInReflection.includes(o)) w.fx.hideInReflection.push(o); };
 function setQuality(q) {
@@ -110,7 +131,8 @@ function applyStage(no) {
   gfx.setScene(st.scene); gfx.bloom.strength = 0.55; gfx.renderer.toneMappingExposure = st.exposure;
   player.colliders = st.colliders; player.vel.set(0, 0, 0);
   if (level.surface) player.surface = () => level.surface(); else if (no === 2) player.surface = () => 'wet'; else delete player.surface;
-  player.groundAt = level.groundAt || null; player.gy = 0; $('noise').classList.add('off');
+  player.groundAt = level.groundAt || null; player.gy = 0; $('noise').classList.add('off'); $('faces').classList.add('hidden'); $('stare').classList.remove('on', 'hot');
+  gfx.grade(no);
   hand.attach(st.scene); hideHand(W);
   setQuality(gfx.q);
   document.querySelector('#objective .label').textContent = level.label;
@@ -118,7 +140,7 @@ function applyStage(no) {
 }
 async function warmUp() { // compile and draw once behind the loading screen
   $('load-text').textContent = 'SHADERS…'; await new Promise((r) => setTimeout(r, 30));
-  gfx.camera.position.set(0, 1.6, game.levelNo === 3 ? 6.4 : 3.3); gfx.camera.lookAt(0, 1.4, game.levelNo === 3 ? -9 : 9);
+  gfx.camera.position.set(0, 1.6, game.levelNo >= 3 ? 6.4 : 3.3); gfx.camera.lookAt(0, 1.4, game.levelNo >= 3 ? -9 : 9);
   W.lights.update(0.016, 0, gfx.camera); W.lights.markShadows();
   // compile everything at once (drivers do this in parallel) instead of one shader at a time on first sight
   if (gfx.q.lite) gfx.lite.sync(gfx.scene); else { if (!gfx.pmrem) gfx.pmrem = new THREE.PMREMGenerator(gfx.renderer); if (!gfx.blackEnv) gfx.blackEnv = gfx.pmrem.fromScene(new THREE.Scene()); if (!gfx.scene.environment) gfx.scene.environment = gfx.blackEnv.texture; }
@@ -132,9 +154,9 @@ async function warmUp() { // compile and draw once behind the loading screen
 // ------------------------------------------------------------------ menu
 function choose(no) {
   pick = no; localStorage.setItem('fr_level', no);
-  for (const n of [1, 2, 3]) $(`lvl${n}`).classList.toggle('sel', n === no);
-  $('tagline').innerHTML = `level ${WORDS[no]} · <i>${LEVEL_NAMES[no]}</i>`;
-  $('foot').textContent = ['headphones recommended · nothing is chasing you yet', 'headphones recommended · do not stare at them', 'headphones essential · do not make a sound'][no - 1];
+  for (const n of ALL) $(`lvl${n}`).classList.toggle('sel', n === no);
+  $('tagline').innerHTML = `level ${LEVELS[no].word} · <i>${LEVELS[no].name}</i>`;
+  $('foot').textContent = LEVELS[no].foot;
   loadBoard();
 }
 // Chromebook mode shrinks the textures as well, and those are painted at boot, so switching reloads the page
@@ -149,8 +171,14 @@ function setupMenu() {
   const nm = $('name');
   nm.value = localStorage.getItem('fr_name') || '';
   nm.oninput = () => localStorage.setItem('fr_name', nm.value.trim().slice(0, 14));
-  for (const n of [1, 2, 3]) $(`lvl${n}`).onclick = () => choose(n);
+  for (const n of ALL) $(`lvl${n}`).onclick = () => choose(n);
   choose(pick);
+  const sv = saves.read(), cont = $('btn-continue');
+  if (sv && LEVELS[sv.level]) {
+    cont.classList.remove('hidden'); cont.innerHTML = `▶ CONTINUE <small>level ${LEVELS[sv.level].word} · ${LEVELS[sv.level].name} · ${fmt(sv.time || 0)}</small>`;
+    cont.onclick = () => resumeSave(sv);
+    if (sessionStorage.getItem('fr_resume')) { sessionStorage.removeItem('fr_resume'); $('menu').classList.add('hidden'); showCrash('TAPE REPAIRED', `Level ${LEVELS[sv.level].word}, right where you were.`, () => { $('crash').classList.add('hidden'); resumeSave(sv); }); }
+  }
   $('btn-lite').classList.toggle('on', !!gfx.q.lite);
   $('btn-lite').querySelector('b').textContent = gfx.q.lite ? 'ON' : 'OFF';
   $('btn-lite').onclick = toggleLite;
@@ -183,7 +211,7 @@ function setupMenu() {
   $('btn-start').onclick = () => net.updateMeta({ started: true, startedAt: Date.now() });
   $('btn-leave').onclick = async () => { await net.leave(); location.href = location.pathname; };
   $('btn-resume').onclick = () => { $('pause').classList.add('hidden'); lock(); };
-  $('btn-quit').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
+  $('btn-quit').onclick = async () => { saveNow(); if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-again').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-next').onclick = () => {
     const to = Math.min(LAST, game.levelNo + 1); if (net.online) { net.updateMeta({ level: to, startedAt: Date.now() }); return; }
@@ -237,7 +265,7 @@ function openLobby(code, isHost, meta) {
     meta: (m) => {
       game.host = m.host; game.seed = m.seed;
       const no = Math.max(1, Math.min(LAST, m.level || 1));
-      $('lobby-level').textContent = `LEVEL ${no} · ${LEVEL_NAMES[no].toUpperCase()}`;
+      $('lobby-level').textContent = `LEVEL ${no} · ${LEVELS[no].name.toUpperCase()}`;
       if (m.started && !started) { started = true; $('lobby').classList.add('hidden'); startGame(m.seed, true, no); }
       else if (started && no > game.levelNo && game.mode !== 'load') startGame(m.seed, true, no); // the host moved everyone on
     },
@@ -257,17 +285,33 @@ function openLobby(code, isHost, meta) {
 }
 
 // ------------------------------------------------------------------ start
-async function startGame(seed, intro, no = 1) {
-  audio.init();
+function resumeSave(sv) { game.name = localStorage.getItem('fr_name') || 'Guest'; startGame(sv.seed, false, sv.level, sv); }
+function saveNow() {
+  game.dirty = false; if (net.online || game.mode !== 'play' || !level.running || game.ending || !level.save) return;
+  saves.write({ level: game.levelNo, seed: game.seed, time: game.playT, hints: game.hints, ...level.save() });
+}
+function showCrash(title, sub, go, label = '▶ KEEP PLAYING') { $('crash-title').textContent = title; $('crash-sub').textContent = sub; $('btn-recover').textContent = label; $('btn-recover').onclick = go; $('btn-crashmenu').onclick = () => { location.href = location.pathname; }; $('crash').classList.remove('hidden'); if (document.exitPointerLock) document.exitPointerLock(); }
+// The graphics driver reset. Nothing on screen can be rescued, but the run is saved: reload a notch lower and carry on.
+function contextLost() {
+  if (game.lost) return; try { saveNow(); } catch (e) { console.error(e); } game.lost = true; const n = crashes.count(), step = { ultra: 'high', high: 'medium', medium: 'low', low: 'xlow', xlow: 'xlow' };
+  localStorage.setItem('fr_quality', n >= 3 ? 'xlow' : step[gfx.qualityName]); const code = net.online ? net.code : null, playing = game.mode === 'play' && !code;
+  showCrash('THE TAPE JAMMED', code ? `The graphics driver reset. Rejoin room ${code} to carry on.` : `The graphics driver reset. ${playing ? 'Your progress is saved. ' : ''}Graphics will come back one step lower.`, () => { if (playing) sessionStorage.setItem('fr_resume', '1'); const q = new URLSearchParams(location.search); if (code) q.set('room', code); else q.delete('room'); location.href = `${location.pathname}?${q}`; });
+}
+async function startGame(seed, intro, no = 1, resume = null) {
+  try { await begin(seed, intro, no, resume); }
+  catch (e) { console.error(e); game.mode = 'error'; showCrash('THAT DIDN\'T LOAD', `Level ${LEVELS[no].word} could not be started (${e.message}). Reloading usually fixes it.`, () => location.reload(), '↻ RELOAD'); }
+}
+async function begin(seed, intro, no, resume) {
+  audio.init(); game.seed = seed;
   for (const id of ['menu', 'end', 'pause', 'gate']) $(id).classList.add('hidden');
   lock(); // must happen inside the click
   const fresh = no !== game.levelNo;
   if (fresh) await enterLevel(no); else applyStage(no);
-  game.ending = false; game.hints = 0; game.playT = 0;
-  if (no > 1) audio.leaveHouse(); if (no !== 2) audio.leaveLot(); if (no !== 3) audio.leaveMotel();
-  if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P);
+  game.ending = false; game.hints = 0; game.playT = 0; ui.notesPinned = false;
+  if (no > 1) audio.leaveHouse(); if (no !== 2) audio.leaveLot(); if (no !== 3) audio.leaveMotel(); if (no !== 4) audio.leaveMall();
+  if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P); else if (no === 4) audio.mallAmbience(W.P);
   else { audio.ambience(); audio.fire(V(-6.6, 0.4, 0)); audio.staticLoop(W.P.tv.pos); }
-  level.setup(seed);
+  level.notes2.clear(); ui.notes([]); level.setup(seed);
   if (no === 1) {
     level.P.closet.slots[3].visible = false;
     level.setClockHands(3, 33);
@@ -278,11 +322,14 @@ async function startGame(seed, intro, no = 1) {
   game.mode = 'play';
   if (game.shared) { level.applyRemote(game.shared); if (level.catchUp) level.catchUp(); }
   ui.fade(0, 400); gfx.film.uniforms.fade.value = 0;
-  if (intro && !params.has('skipintro')) await level.intro();
+  if (resume) {
+    ui.mute = true; audio.duckAll(0, 0.01); if (level.startPose) level.startPose(); level.restore(resume); if (level.resumePose) level.resumePose(); ui.mute = false; setTimeout(() => audio.duckAll(1, 0.6), 1600);
+    game.hints = resume.hints || 0; player.enabled = true; ui.hud(true); ui.vhs('dim'); ui.toast('Welcome back.');
+  } else if (intro && !params.has('skipintro')) await level.intro();
   else { if (level.startPose) level.startPose(); else { player.pos.set(-2.2, 0, 0.5); player.setView(0, -0.1); } player.enabled = true; ui.hud(true); ui.vhs('dim'); }
   level.running = true;
-  game.startTime = performance.now(); game.playT = 0;
-  if (net.online) net.sendChat(game.name, `${game.name} ${['woke up on the couch', 'is in the parking lot', 'has checked in'][no - 1]}.`, true);
+  game.startTime = performance.now(); game.playT = resume ? resume.time || 0 : 0;
+  if (net.online) net.sendChat(game.name, `${game.name} ${LEVELS[no].joined}.`, true);
 }
 
 function lock() {
@@ -292,7 +339,7 @@ function lock() {
 }
 // Pointer lock can be refused (embedded browser panes, iframes, Chrome's cooldown right after ESC).
 // Then the mouse is free: hold the left button and drag to look, a quick click interacts, arrows turn.
-const keysText = () => `${game.freeLook ? 'DRAG mouse' : 'MOUSE'} or \u2190 \u2192 look \u00b7 WASD move \u00b7 SHIFT run \u00b7 C crouch \u00b7 ${game.freeLook ? 'CLICK or ' : ''}E interact \u00b7 F torch \u00b7 ${game.levelNo === 2 ? 'R key fob \u00b7 ' : ''}H hint \u00b7 T chat \u00b7 ESC pause`;
+const keysText = () => `${game.freeLook ? 'DRAG mouse' : 'MOUSE'} or \u2190 \u2192 look \u00b7 WASD move \u00b7 SHIFT run \u00b7 C crouch \u00b7 ${game.freeLook ? 'CLICK or ' : ''}E interact \u00b7 F torch \u00b7 ${game.levelNo === 2 ? 'R key fob \u00b7 ' : ''}H hint \u00b7 N notes \u00b7 T chat \u00b7 ESC pause`;
 function lockFailed() {
   $('gate').classList.add('hidden');
   if (game.freeLook) return;
@@ -355,6 +402,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') level.interact();
   else if (e.code === 'KeyF' && level.hasTorch) { player.torch.on = !player.torch.on; audio.click(); }
   else if (e.code === 'KeyH' && !level.inspecting) { level.hint(); game.hints++; }
+  else if (e.code === 'KeyN') ui.toggleNotes();
   else if (e.code === 'KeyT' && net.online) { e.preventDefault(); openChat(); }
   else if (level.key && !level.inspecting && !level.focus) level.key(e.code);
 });
@@ -364,7 +412,7 @@ function closeChat() { game.chatOpen = false; player.enabled = !director.active 
 // ------------------------------------------------------------------ the ending
 async function ending(local) {
   if (game.mode === 'end' || game.ending) return;
-  game.ending = true;
+  game.ending = true; if (!net.online) saves.clear();
   const no = game.levelNo, elapsed = net.online ? (performance.now() - game.startTime) / 1000 : game.playT;
   level.running = false;
   if (level.focus) level.leaveFocusSilently();
@@ -374,9 +422,9 @@ async function ending(local) {
   game.mode = 'end';
   document.exitPointerLock && document.exitPointerLock();
   const names = net.online ? Object.values(game.players).map((p) => p.name).join(', ') : game.name;
-  $('end-title').textContent = ['YOU GOT OUT', 'YOU DROVE OUT', 'YOU CHECKED OUT'][no - 1];
+  $('end-title').textContent = LEVELS[no].end;
   $('end-sub').textContent = `level ${no} complete`;
-  $('end-tease').textContent = ['…didn\'t you?', 'the back seat is not empty.', 'your room will be kept for you.'][no - 1];
+  $('end-tease').textContent = LEVELS[no].tease;
   $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}${no > 1 ? `<br>DEATHS ${level.deaths}` : ''}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>`;
   $('btn-next').textContent = `CONTINUE → LEVEL ${no + 1}`; $('end-wait').textContent = `Waiting for the host to go on to level ${no + 1}…`;
   $('btn-next').classList.toggle('hidden', no >= LAST || !game.isHost());
@@ -437,24 +485,29 @@ async function houseEnding() {
 // ------------------------------------------------------------------ loop
 const clock = new THREE.Clock();
 let t = 0, sendT = 0, shadowT = 0;
-let slow = 0, told = false;
+const governor = new Governor(gfx, (m) => ui.toast(m, 7000));
+let bad = 0, saveT = 0; const seenErr = new Set();
 function loop() {
   requestAnimationFrame(loop);
   const real = clock.getDelta();
-  if (window.__hold) return; // debug: only __advance moves time
-  // struggling? say so once
-  if (!told && !gfx.q.lite && game.mode === 'play' && player.enabled && document.hasFocus()) {
-    slow = real > 0.045 && real < 0.5 ? slow + real : Math.max(0, slow - real * 2);
-    if (slow > 8) { told = true; ui.toast('Running slowly? Press ESC and set GRAPHICS to XLOW (Chromebook mode).', 9000); }
+  if (window.__hold || game.lost) return; // debug: only __advance moves time
+  if (!DEBUG && game.mode === 'play' && player.enabled && !gfx.q.lite) governor.frame(real);
+  // One bad frame must not freeze the game: report it once, still draw, and let go of whatever was stuck if it keeps happening.
+  try { frame(Math.min(real, 0.05)); bad = 0; }
+  catch (e) {
+    if (!seenErr.has(e.message)) { seenErr.add(e.message); console.error(e); }
+    if (++bad === 90) { bad = 0; try { director.tasks = []; if (director._abort) director._abort(); level.tweens = []; if (level.focus) level.leaveFocusSilently(); player.enabled = !director.active; } catch (e2) { console.error(e2); } }
+    try { gfx.render(0.016, t); } catch { /* the next frame gets another go */ }
   }
-  frame(Math.min(real, 0.05));
+  if ((saveT += real) > (game.dirty ? 1 : 12)) { saveT = 0; saveNow(); }
 }
+addEventListener('pagehide', () => saveNow());
 // debug: advance the game by N seconds at a fixed step (the preview pane throttles rAF)
 window.__advance = async (secs, step = 1 / 30) => { for (let i = 0; i < secs / step; i++) { frame(step); await tick(); } return 'ok'; };
 const chan = new MessageChannel(), waiting = []; chan.port1.onmessage = () => waiting.shift()();
 const tick = () => new Promise((r) => { waiting.push(r); chan.port2.postMessage(0); }); // unlike setTimeout, not slowed down in a background tab
 function frame(dt) {
-  if (game.mode === 'load') return; // the next level is still being built
+  if (game.mode === 'load' || game.mode === 'error') return; // the next level is still being built
   // alone, a paused game really is paused: nothing walks up to you while you're in the menu
   if (!net.online && game.mode === 'play' && (!$('pause').classList.contains('hidden') || (!$('gate').classList.contains('hidden') && !director.active))) dt = 0;
   t += dt; game.playT += dt;

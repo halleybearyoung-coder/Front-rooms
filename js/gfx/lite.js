@@ -21,6 +21,13 @@ function liteOf(src) {
   return m;
 }
 
+// glows, fades and flickers happen on the real material: pass them on
+function copy(m) {
+  const s = REAL.get(m); if (!s) return;
+  m.emissive.copy(s.emissive); m.emissiveIntensity = s.emissiveIntensity * (s.userData.liteGlow ?? 1); m.opacity = s.opacity;
+  if (s.userData.liteColor) m.color.copy(s.color);
+}
+
 export class LiteSwap {
   constructor() { this.on = false; }
   // called every frame in lite mode: also catches materials that game code reassigned (bulbs, new objects)
@@ -28,17 +35,14 @@ export class LiteSwap {
     this.on = true;
     scene.traverse((o) => {
       if (!o.isMesh || o.userData.keepMaterial) return; // (the hand's shader knows to ignore the torch it is holding)
+      if (Array.isArray(o.material)) { if (o.material.some(isPbr)) o.material = o.material.map((m) => (isPbr(m) ? liteOf(m) : m)); o.material.forEach(copy); return; }
       if (isPbr(o.material)) o.material = liteOf(o.material);
-      const m = o.material, s = REAL.get(m);
-      if (!s) return;
-      m.emissive.copy(s.emissive); m.emissiveIntensity = s.emissiveIntensity * (s.userData.liteGlow ?? 1);
-      m.opacity = s.opacity;
-      if (s.userData.liteColor) m.color.copy(s.color);
+      copy(o.material);
     });
   }
   restore(scene) {
     if (!this.on) return;
     this.on = false;
-    scene.traverse((o) => { if (o.isMesh && REAL.has(o.material)) o.material = REAL.get(o.material); });
+    scene.traverse((o) => { if (!o.isMesh) return; if (Array.isArray(o.material)) o.material = o.material.map(realOf); else if (REAL.has(o.material)) o.material = REAL.get(o.material); });
   }
 }

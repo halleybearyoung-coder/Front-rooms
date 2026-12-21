@@ -23,7 +23,8 @@ export class Director {
     this.blendFrom = null;
     this.focus = null; // focus-mode pose, persists until released
     addEventListener('keydown', (e) => {
-      if (this.active && this.skippable && (e.code === 'Space' || e.code === 'Enter')) this.skip();
+      // (not the very key press that started it: ENTER on a keypad must not skip the door opening)
+      if (this.active && this.skippable && (e.code === 'Space' || e.code === 'Enter') && !e.repeat && performance.now() - this.born > 450) this.skip();
     });
   }
 
@@ -115,7 +116,7 @@ export class Director {
   // ------------------------------------------------------------ run a script
   async play(script, { skippable = true, letterbox = true, keepVhs = false } = {}) {
     if (this.active) return;
-    this.active = true; this.skipping = false; this.skippable = skippable;
+    this.active = true; this.skipping = false; this.skippable = skippable; this.born = performance.now();
     this.player.enabled = false;
     clearTimeout(this.ui._sayT); this.ui.subtitle(null);
     this.pos.copy(this.cam.position);
@@ -124,8 +125,11 @@ export class Director {
     if (letterbox) this.ui.letterbox(true);
     this.ui.hud(false);
     this.ui.vhs(keepVhs ? 'on' : 'on');
-    try { await script(this); }
+    // a script that throws, or one waiting for something that never comes, must not lock the game up
+    this.idle = 0; const stuck = new Promise((r) => { this._abort = r; });
+    try { await Promise.race([script(this), stuck]); }
     catch (e) { console.error('cutscene error', e); }
+    this._abort = null;
     this.ui.subtitle(null);
     this.ui.letterbox(false);
     this.dof(null);
@@ -154,6 +158,7 @@ export class Director {
 
   // ------------------------------------------------------------ per frame (after player.update)
   update(dt) {
+    if (this.active && !this.tasks.length) { if ((this.idle += dt) > 12 && this._abort) { console.warn('cutscene stalled: moving on'); this._abort(); } } else this.idle = 0;
     if (this.tasks.length) {
       const done = [];
       for (const t of this.tasks) {

@@ -32,10 +32,12 @@ export const FilmShader = {
     sharpen: { value: 0.32 },
     tintLo: { value: new THREE.Vector3(-0.004, 0.006, 0.014) },
     tintHi: { value: new THREE.Vector3(1.06, 1.0, 0.9) },
+    contrast: { value: 0.16 },
+    vel: { value: new THREE.Vector2() }, // motion blur
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, wet, halation, sharpen; uniform vec2 res; uniform vec3 tintLo, tintHi, flashTint;
+    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, wet, halation, sharpen, contrast; uniform vec2 res, vel; uniform vec3 tintLo, tintHi, flashTint;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     float lum(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
@@ -71,6 +73,8 @@ export const FilmShader = {
       // light unsharp mask puts back the detail the lens and the resolve took
       vec3 nb = (texture2D(tDiffuse, uv+vec2(px.x,0.)).rgb + texture2D(tDiffuse, uv-vec2(px.x,0.)).rgb + texture2D(tDiffuse, uv+vec2(0.,px.y)).rgb + texture2D(tDiffuse, uv-vec2(0.,px.y)).rgb)*0.25;
       col += clamp(c0 - nb, -0.08, 0.08) * sharpen * (1.0 - drop.z);
+      // a turning camera smears a little, like film
+      float sp = length(vel); if (sp > 0.0012) { vec3 mb = col; float j0 = hash(uv*res*1.7) - 0.5; for (int i=0;i<6;i++) mb += texture2D(tDiffuse, uv + vel*((float(i)+0.5+j0)/6.0-0.5)).rgb; col = mix(col, mb/7.0, smoothstep(0.0012, 0.006, sp)); }
       // halation: bright areas bleed a warm red ring into the film base
       if (halation > 0.0) { vec3 hal = vec3(0.0); float j = hash(uv*res)*6.283; for (int i=0;i<8;i++){ float a = j + float(i)*0.7854, rad = i%2==0 ? 0.0075 : 0.017; vec3 s = texture2D(tDiffuse, uv + vec2(cos(a)*res.y/res.x, sin(a))*rad).rgb; hal += max(s - 0.62, 0.0); } col += hal*vec3(0.34,0.10,0.035)*halation*0.42; }
       col += trk * 0.05;
@@ -79,7 +83,7 @@ export const FilmShader = {
       // split-tone: cool shadows, warm highlights, and a gentle S-curve
       col += tintLo * (1.0 - smoothstep(0.0, 0.35, l));
       col *= mix(vec3(1.0), tintHi, smoothstep(0.3, 1.0, l) * (0.5 + warmth));
-      col = mix(col, col*col*(3.0-2.0*col), 0.16);
+      col = mix(col, col*col*(3.0-2.0*col), contrast);
       col += drop.z*0.012;
       col *= 1.0 - scan * (0.5 + 0.5*sin(gl_FragCoord.y*3.14159));
       float g = hash(uv*res + fract(time*7.13)*91.7) - 0.5;
@@ -138,7 +142,7 @@ export function crtMaterial(contentTexture) {
 // The volume is a prism: the window rectangle swept along the light direction to the floor.
 // Each fragment marches along the view ray and tests whether the sample, traced back along the light,
 // passes through an open pane of the window (mullions block), giving real shafts with bar shadows.
-export function shaftMaterial({ windowCenter, axisU, axisV, halfU, halfV, lightDir, panesU = 2, panesV = 2, bar = 0.035, color = new THREE.Color(0.55, 0.65, 1.0), intensity = 0.35, maxLen = 7 }) {
+export function shaftMaterial({ windowCenter, axisU, axisV, halfU, halfV, lightDir, panesU = 2, panesV = 2, bar = 0.035, color = new THREE.Color(0.55, 0.65, 1.0), intensity = 0.35, maxLen = 7, soft = 0 }) {
   const n = new THREE.Vector3().crossVectors(axisU, axisV).normalize();
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -146,12 +150,12 @@ export function shaftMaterial({ windowCenter, axisU, axisV, halfU, halfV, lightD
       hU: { value: halfU }, hV: { value: halfV }, L: { value: lightDir.clone().normalize() },
       panes: { value: new THREE.Vector2(panesU, panesV) }, bar: { value: bar },
       color: { value: color }, intensity: { value: intensity }, time: { value: 0 },
-      camInside: { value: 0 }, maxLen: { value: maxLen }, curtainL: { value: 0.0 }, curtainR: { value: 0.0 },
+      camInside: { value: 0 }, maxLen: { value: maxLen }, soft: { value: soft }, curtainL: { value: 0.0 }, curtainR: { value: 0.0 },
     },
     vertexShader: /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */`
       ${NOISE}
-      uniform vec3 wC, wU, wV, wN, L, color; uniform float hU, hV, bar, intensity, time, camInside, maxLen, curtainL, curtainR; uniform vec2 panes;
+      uniform vec3 wC, wU, wV, wN, L, color; uniform float hU, hV, bar, intensity, time, camInside, maxLen, curtainL, curtainR, soft; uniform vec2 panes;
       varying vec3 vW;
       float paneMask(vec3 p){
         float s = dot(wC - p, wN) / dot(L, wN);        // distance back along light to window plane
@@ -165,7 +169,7 @@ export function shaftMaterial({ windowCenter, axisU, axisV, halfU, halfV, lightD
         float bars = smoothstep(0.0, bw.x, g.x) * smoothstep(0.0, bw.x, 1.0 - g.x) * smoothstep(0.0, bw.y, g.y) * smoothstep(0.0, bw.y, 1.0 - g.y);
         float uu = u * 0.5 + 0.5;
         float curtain = smoothstep(curtainL, curtainL + 0.06, uu) * smoothstep(curtainR, curtainR + 0.06, 1.0 - uu);
-        return edge * bars * curtain * (0.35 + 0.65 * smoothstep(0.0, 1.2, s)) * exp(-s * 0.05);
+        return edge * bars * curtain * (soft > 0.0 ? smoothstep(0.0, soft, s) : 0.35 + 0.65 * smoothstep(0.0, 1.2, s)) * exp(-s * 0.05);
       }
       void main(){
         bool front = gl_FrontFacing;

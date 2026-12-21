@@ -5,6 +5,7 @@ A first-person escape room built with three.js. Small horror. Play solo, or co-o
 - **Level 1: The Front Room.** A house that is wrong. No monsters.
 - **Level 2: The Parking Lot.** An abandoned lot in the rain, and the first entities: **the Watchers**. Don't stare.
 - **Level 3: The Motel.** A lobby, a long corridor, a pool with a front door at the bottom of it, and **the Housekeeper**. Don't make a sound.
+- **Level 4: The Mall.** After hours, at Christmas, with snow coming through the roof, and **the Mannequins**. Don't look away.
 
 Any level can be picked in the menu; finishing one also leads into the next. (The earlier 3-level prototype is kept in `legacy/`.)
 
@@ -15,15 +16,20 @@ python3 serve.py
 ```
 
 Then open http://localhost:5318. There's no build step: three.js (r170) and Firebase load from CDNs.
-Add `?level=3` to preselect a level and `?skipintro` to skip the opening cutscene. `?debug` logs Level 1's answers and
-adds the console helpers in `js/debug.js` (`start`, `shot`, `view`, `goto`, `bench`, `__advance`, `__hold`); debug runs never post to the leaderboard.
+Add `?level=4` to preselect a level and `?skipintro` to skip the opening cutscene. `?debug` logs Level 1's answers and
+adds the console helpers in `js/debug.js` (`start`, `shot`, `view`, `goto`, `bench`, `mem`, `__advance`, `__hold`); debug runs never post to the leaderboard.
 
 **Slow laptop?** Press **CHROMEBOOK MODE** in the menu (or set GRAPHICS to XLOW). It is switched on automatically on ChromeOS.
 
 Controls: mouse look (or ← → to turn) · WASD move · Shift run · C crouch · E or click to interact · F flashlight · R key fob (Level 2) · H hint (press again for more) ·
-T chat (co-op) · Esc pause · Space/Enter skips a cutscene. In close-ups (clock, music box, keypad, breakers, pay station, suitcase, valves) the panel on the right lists the keys.
+N notes · T chat (co-op) · Esc pause · Space/Enter skips a cutscene. In close-ups (clock, music box, keypad, breakers, pay station, suitcase, valves, claw machine) the panel on the right lists the keys.
 If the browser refuses to capture the mouse (embedded panes and iframes do), the game switches to
 hold-and-drag to look; a quick click still interacts.
+
+**Notes.** Clues you have seen write themselves down: the time on the TV, the phone's numbers, the door code as you find it. Press **N** to open
+the list; close-ups show the clue they need.
+
+**Saves.** Solo runs save as you go. The menu shows **CONTINUE** with the level and your time. Finishing a level clears the save.
 
 ## Level 1: the house
 
@@ -33,8 +39,8 @@ Each run is seeded, so the answers change every time (co-op players share one se
 1. Flashlight on the coffee table.
 2. One of three couch cushions hides the TV remote, which has no batteries.
 3. One of three sideboard drawers in the dining room has batteries.
-4. TV channel 3 plays a home video filmed *in the mirror* above the fireplace, so the clock in it reads backwards.
-5. Set the grandfather clock to the real (un-mirrored) time. It strikes thirteen and its case opens to give you a **fuse**.
+4. TV channel 3 plays a home video of the grandfather clock, with the time stamped underneath.
+5. Set the grandfather clock to the time on the TV. It opens by itself when the hands are right, strikes thirteen, and gives you a **fuse**.
 6. Closet under the stairs → fuse box → power. The house wakes up… and the phone rings.
 7. The voice gives three digits out of order (first, last, middle). They open the music box, which holds the **brass key** (deadbolt).
 8. Channel 9 now shows four symbols in order. Glow paint charges in the light. Hit the ALL switch by the front door
@@ -59,7 +65,7 @@ Seeded like Level 1: which car is yours, the breaker loads, the ticket and the r
 3. The trunk has a **tyre iron**. Use it on the padlocked breaker cabinet on the shop wall, far left as you face the shop.
 4. Switch on breakers that add up to exactly what the main holds, then throw it. Too much and the lamps go out for a while. The lot gets its power back.
 5. The attendant's booth by the gate unlocks: take the **jump starter** and connect it under your hood.
-6. Work out what you owe at the pay station from the ticket, the rate board and the time (it is always 3:33 AM). It prints an **exit pass**.
+6. Read the rate board, then use the pay station. It counts the hours and lists the charges; add them up and it prints an **exit pass**.
 7. Use the pass at the gate. The gate is loud, every lamp but one dies, and the Watchers are closer now. Get to the car and drive.
 
 ## Level 3: the motel
@@ -78,12 +84,32 @@ Seeded: your room, the suitcase combination, the wake-up calls, the pool depths 
 2. In your room is a suitcase with three dials and a tag: "in the order they wake". The **wake-up calls** board lists rooms and times. Earliest first,
    ignore the crossed-out one, and use the last digit of each room number. Inside is a **valve wheel**. Opening it wakes the Housekeeper.
 3. Take the **staff keys** from her cart while she is away from it.
-4. Unlock the pump room and fit the wheel to the middle valve. Set the three gauges to the depths painted on the pool's edge. Each valve moves its own gauge by two
-   and its neighbours by one.
+4. Unlock the pump room and fit the wheel to the middle valve. Set the three gauges to the depths painted on the pool's edge: one valve to a gauge, one
+   turn to a foot.
 5. Pull the lever. The pool drains, she loses her cart, and she is in there with it.
 6. Walk down the steps to the front door in the deep end and use your room key.
 
 The other rooms have peepholes.
+
+## Level 4: the mall
+
+**The Mannequins** only move while nobody is looking at them.
+
+- Keep one in view and it is furniture. Look away and, after a moment, it starts walking. If one touches you from behind, you're sold.
+- Listen for plastic on stone. A line under the crosshair also warns you when one is walking behind you, and when it is right behind you.
+- They can't open doors, so the **security office** is safe. Once it is open, that is also where you wake up after being caught.
+- You can push past one as long as you keep your eyes on it. When the lights cut out, they all get a free second.
+- More of them wake up as you go. In co-op one pair of eyes is enough to hold a mannequin still for everybody.
+
+Seeded: where the token is, where the keys lie in the claw machine, and the shop code.
+
+1. The **directory** near the entrance shows where everything is. You want *The Front Room*, the furniture shop at the far end.
+2. Take the **arcade token** from the rim of the fountain. The first two mannequins wake up.
+3. Play the claw machine in Pixel Palace for the **guard's keys**. Steer until the light turns green, then drop. It never runs out of goes.
+4. Unlock the security office and throw the **main switch**. The mall comes back to life.
+5. Watch the cameras. Cameras 1 to 3 each show a number painted on a roof. Camera 4 is in the dark: turn on the lights at the back of Hollis & Finch, then look again.
+6. Type the four numbers, in camera order, on the keypad beside the shutter.
+7. Take the **front door key** from the man in the armchair, and go through the front door.
 
 ## Graphics
 
@@ -99,14 +125,27 @@ The other rooms have peepholes.
   neon, lightning over a moving cloud deck, fog, lofted car bodies, chain-link fences, and shrouded Watchers whose hems fray into smoke.
 - The motel: patterned carpet and fan wallpaper, checkerboard tile that mirrors the lobby, neon, and a pool with caustics on every surface, depth-tinted water that
   really drains, and steam. Thirty-odd light fittings share six real shadow-casting lights, and only the rooms you can see into are drawn.
-- Everywhere: multisampled edges, planar reflections on polished floors, a gloved hand holding the torch, raindrops on the lens outdoors, halation and a light
+- The mall: polished terrazzo with planar reflections, a glass roof with one bay missing and snow falling through it, a six-metre tree made of two thousand
+  instanced sprays, neon that wakes up one shop at a time, a working fountain, ten arcade screens, and four security cameras that really film the building.
+  The mannequins are sculpted as blended volumes and meshed at load time, then posed with a skeleton.
+- Everywhere: contact-hardening soft shadows, fine surface wear close up, a colour grade per level, light motion blur, multisampled edges, planar reflections on polished floors, a gloved hand holding the torch, raindrops on the lens outdoors, halation and a light
   sharpen in the film pass, and hooded raincoat characters with a walk cycle in co-op.
 - Cutscenes: intro (outside → through the window → waking on the couch), TV push-in, the thirteen chimes, power-on,
-  the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
+  the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out; in Level 4 the way in through the roof, the first one moving, the lights coming back, the shutter, being sold, and closing time. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
 - Batched static geometry keeps draw calls low. Graphics presets are XLOW / LOW / MEDIUM / HIGH / ULTRA (menu or pause).
 - XLOW (Chromebook mode) draws at about half resolution straight to the screen: no post-processing, reflections or normal maps, simple lighting,
   quarter-size textures and far fewer triangles.
+- The first run picks a preset from the graphics chip. If frames get slow, the game draws fewer pixels, and then drops a preset if nobody has chosen one.
 - All audio is synthesised with WebAudio, with HRTF positioning; the phone voice uses the browser's speech synthesis.
+
+## Staying up
+
+`js/safety.js` and the main loop:
+
+- Leaving a level gives its textures, geometry and shadow maps back to the GPU, so memory doesn't pile up from level to level.
+- If the graphics driver resets, the run is saved and the game offers to carry on from the same place one preset lower.
+- An error in one frame is reported once and the game keeps running; if it keeps happening, whatever was stuck is let go. Cutscenes that stall are ended.
+- A level that fails to load, a browser without WebGL, or an engine that can't be downloaded says so instead of loading forever.
 
 ## Multiplayer (Firebase)
 
@@ -114,7 +153,7 @@ The other rooms have peepholes.
 - Realtime Database `tug0fwar-default-rtdb` (us-central1), with the rules in `database.rules.json`, plus Anonymous Authentication.
 - Layout: `rooms/{CODE}/meta|state|players|chat`, plus `leaderboard`.
 - Host a room, then share the 4-letter code (or `?room=CODE`). Items, doors, power, the clock and the lights are shared, and everyone sees
-  the same Watcher chase and the same Housekeeper, who hears all of you. The host moves the room on to the next level.
+  the same Watcher chase, the same Housekeeper, who hears all of you, and the same Mannequins, which any of you can hold still. The host moves the room on to the next level.
   Other players show up as figures with name tags and their own flashlights. Up to 6 players.
 
 ## Deploy (optional)
@@ -130,5 +169,7 @@ npx firebase-tools deploy --only hosting,database
 - `js/world/`: materials, house shell, props, lighting, atmosphere
 - `js/lot/`: everything in the parking lot: materials, layout, cars, the Watcher model, lighting, rain and reflections
 - `js/motel/`: everything in the motel: textures, materials and water, layout, zones, the Housekeeper model, lighting, steam and weather
-- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `level1.js` to `level3.js`, `watchers.js` and `keeper.js` (how the entities behave), co-op avatars
+- `js/mall/`: everything in the mall: textures, materials, layout, the Mannequin model, lighting circuits, snow, fountain, screens and cameras
+- `js/safety.js`: saves, freeing memory, recovering from a lost GPU, easing off the resolution
+- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `level1.js` to `level4.js`, `watchers.js`, `keeper.js` and `dummies.js` (how the entities behave), co-op avatars
 - `js/net.js`, `js/firebase-config.js`: Firebase rooms and sync

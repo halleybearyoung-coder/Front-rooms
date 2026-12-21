@@ -8,6 +8,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=VT323&family=Special+Elite&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <script>
+    // Runs before anything else. (1) Some school and private-mode browsers block localStorage: give the game a stand-in.
+    // (2) If the 3D engine can't be downloaded or started, say so instead of loading forever.
+    (function () {
+      try { localStorage.setItem('fr_t', '1'); localStorage.removeItem('fr_t'); }
+      catch (e) { var m = {}; var shim = { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; try { Object.defineProperty(window, 'localStorage', { value: shim, configurable: true }); } catch (e2) { /* nothing else to try */ } }
+      function sorry(t) { if (window.__booted) return; var el = document.getElementById('load-text'); if (el) { el.textContent = t; el.classList.add('err'); } }
+      window.addEventListener('error', function (e) { if (window.__booted) return; var t = e.target || {}; if (t.tagName === 'SCRIPT') sorry("COULDN'T LOAD THE GAME. CHECK YOUR INTERNET AND RELOAD."); else if (/webgl/i.test(e.message || '')) sorry('THIS BROWSER CAN\'T START WEBGL. TRY CHROME, OR TURN ON HARDWARE ACCELERATION.'); }, true);
+      setTimeout(function () { if (!window.__started) sorry("STILL WAITING FOR THE 3D ENGINE. IF THIS STAYS, CHECK YOUR INTERNET AND RELOAD."); }, 25000);
+    })();
+  </script>
   <script type="importmap">
   {
     "imports": {
@@ -39,13 +50,15 @@
     <div id="crosshair"></div>
     <div id="prompt"></div>
     <div id="objective"><div class="label">LEVEL 1 · THE FRONT ROOM</div><div class="text"></div></div>
+    <div id="notes" class="hidden"></div>
+    <div id="faces" class="hidden"></div>
     <div id="inventory"></div>
     <div id="toasts"></div>
     <div id="players" class="hidden"></div>
     <div id="chatlog"></div>
     <input id="chatinput" class="hidden" maxlength="140" placeholder="say something… (Enter)" autocomplete="off" />
     <div id="hint" class="hidden"></div>
-    <div id="keys">MOUSE or ← → look · WASD move · SHIFT run · C crouch · E interact · F torch · H hint · T chat · ESC pause</div>
+    <div id="keys">MOUSE or ← → look · WASD move · SHIFT run · C crouch · E interact · F torch · H hint · N notes · T chat · ESC pause</div>
   </div>
 
   <div id="subtitle"></div>
@@ -68,6 +81,9 @@
     </div>
   </div>
 
+  <!-- the graphics driver gave up: progress is saved, pick up where you were -->
+  <div id="crash" class="overlay hidden"><div class="gate-box"><div class="gate-title" id="crash-title">THE TAPE JAMMED</div><div class="gate-sub" id="crash-sub">Your progress is saved.</div><button id="btn-recover" class="btn primary">▶ KEEP PLAYING</button><button id="btn-crashmenu" class="btn">BACK TO MENU</button></div></div>
+
   <!-- click to (re)enter pointer lock -->
   <div id="gate" class="overlay hidden"><div class="gate-box"><div class="gate-title">CLICK TO CONTINUE</div><div class="gate-sub">mouse to look · WASD to move · E to interact</div></div></div>
 
@@ -80,8 +96,10 @@
         <button id="lvl1" class="lvl"><span class="n">LEVEL 1</span><span class="t">The Front Room</span><span class="d">no monsters</span></button>
         <button id="lvl2" class="lvl"><span class="n">LEVEL 2</span><span class="t">The Parking Lot</span><span class="d">the Watchers</span></button>
         <button id="lvl3" class="lvl"><span class="n">LEVEL 3</span><span class="t">The Motel</span><span class="d">the Housekeeper</span></button>
+        <button id="lvl4" class="lvl"><span class="n">LEVEL 4</span><span class="t">The Mall</span><span class="d">the Mannequins</span></button>
       </div>
       <div class="field"><label>NAME</label><input id="name" maxlength="14" placeholder="your name" autocomplete="off" /></div>
+      <button id="btn-continue" class="btn primary hidden">▶ CONTINUE</button>
       <button id="btn-solo" class="btn primary">▶ PLAY SOLO</button>
       <div class="coop">
         <div class="coop-head">CO-OP <span id="net-status">connecting…</span></div>

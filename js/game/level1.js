@@ -1,7 +1,7 @@
 // LEVEL 1 — THE FRONT ROOM
 // Puzzle chain (seeded per run / per co-op room):
-//  torch → couch cushion: remote (dead) → sideboard drawer: batteries → TV ch.3: mirrored home video of the clock
-//  → set the grandfather clock to the REAL (un-mirrored) time → clock case: fuse → closet under the stairs: fuse box
+//  torch → couch cushion: remote (dead) → sideboard drawer: batteries → TV ch.3: a home video of the clock
+//  → set the grandfather clock to the time on the TV → clock case: fuse → closet under the stairs: fuse box
 //  → power → the phone rings: three digits, read out of order → music box → brass key (deadbolt)
 //  → TV ch.9 shows four symbols → hit the ALL switch: glow paint (6 symbols, 2 decoys) → keypad → front door.
 import * as THREE from 'three';
@@ -121,8 +121,9 @@ export class Level1 extends LevelBase {
     this.cushionIdx = pick(3);
     this.drawerIdx = pick(3);
     let T;
-    do { T = (pick(12)) * 60 + 5 * (1 + pick(11)); } while (T === 0 || T === 360 || (720 - T) % 720 === T || T % 60 === 30);
+    do { T = (pick(12)) * 60 + 5 * pick(12); } while (T === 3 * 60 + 35); // (where the hands start)
     this.clockT = T; // real minutes past 12
+    this.paintSeen = new Set(); this.orderSeen = false;
     this.phoneDigits = [pick(10), pick(10), pick(10)];
     const syms = SYMBOLS.slice();
     for (let i = syms.length - 1; i > 0; i--) { const j = pick(i + 1); [syms[i], syms[j]] = [syms[j], syms[i]]; }
@@ -170,7 +171,7 @@ export class Level1 extends LevelBase {
       A.creak(V(6.8, 1, 0), 1.0, 0.12, v ? 90 : 120);
     }
     if (k === 'fuseDoor') { this.tween(0.6, (e) => { P.closet.fuseDoor.rotation.y = v ? -1.9 * e : -1.9 * (1 - e); }); A.creak(V(7.8, 1.4, -0.25), 0.5, 0.08, 220); }
-    if (k === 'tvOn') { if (v) { A.tvOn(this.P.tv.pos); this.drawTV(); } }
+    if (k === 'tvOn') { if (v) { A.tvOn(this.P.tv.pos); this.drawTV(); this.note('clock', `The clock on the TV says <b>${this.clockText()}</b>`); } }
     if (k === 'tvCh') { A.channel(this.P.tv.pos); this.drawTV(); }
     if (k === 'remote' || k === 'batteries' || k === 'fuse' || k === 'key') {
       if (v !== 'none' && !local) this.g.ui.toast(`${ITEMS[k].name} found`);
@@ -292,7 +293,7 @@ export class Level1 extends LevelBase {
     }
     const c = this.P.clock;
     this.enterFocus('clock', c.dialPos.clone().add(V(-0.62, -0.02, 0)), c.dialPos.clone());
-    this.focus.h = this.focus.h0 ?? 3; this.focus.m = 35;
+    this.focus.h = 3; this.focus.m = 35;
     this.renderFocus();
   }
 
@@ -404,17 +405,17 @@ export class Level1 extends LevelBase {
     if (f.kind === 'clock') {
       if (this.focusMemory && f.h === 3 && f.m === 35 && !f.init) { f.h = this.focusMemory.h; f.m = this.focusMemory.m; }
       f.init = true;
-      ui.focusPanel('THE GRANDFATHER CLOCK', `<div class="ctl"><span>HOUR</span><span class="val">${f.h}</span></div><div class="ctl"><span>MINUTE</span><span class="val">${pad(f.m)}</span></div>`,
-        'A / D — hour · W / S — minutes<br>E — set the time · Q — step back');
+      ui.focusPanel('THE GRANDFATHER CLOCK', `<div class="ctl"><span>HOUR</span><span class="val">${f.h}</span></div><div class="ctl"><span>MINUTE</span><span class="val">${pad(f.m)}</span></div>${this.S.tvOn ? this.noted('clock') : '<div class="note">It stopped. Something in this house must remember when.</div>'}`,
+        'A / D — hour · W / S — minutes<br>it opens by itself at the right time · Q — step back');
       this.setClockHands(f.h, f.m);
     } else if (f.kind === 'music') {
       if (this.musicMemory && !f.init) f.w = this.musicMemory.slice();
       f.init = true;
-      ui.focusPanel('THE MUSIC BOX', `<div class="ctl">${f.w.map((d, i) => `<span class="val ${i === f.sel ? 'sel' : ''}">${d}</span>`).join('')}</div><div class="note">A brass plate: <i>"for the one who listens"</i></div>`,
+      ui.focusPanel('THE MUSIC BOX', `<div class="ctl">${f.w.map((d, i) => `<span class="val ${i === f.sel ? 'sel' : ''}">${d}</span>`).join('')}</div>${this.noted('phone') || '<div class="note">A brass plate: <i>"for the one who listens"</i></div>'}`,
         'A / D — choose wheel · W / S — turn it<br>E — try the lid · Q — step back');
       f.w.forEach((d, i) => { this.music.wheels[i].userData.target = (d + 0.3) * (PI * 2 / 10); });
     } else if (f.kind === 'keypad') {
-      ui.focusPanel('KEYPAD', `<div class="ctl"><span class="val">${(f.entry + '____').slice(0, 4).split('').join(' ')}</span></div>`, '0–9 — type · BACKSPACE — delete<br>ENTER — submit · Q — step back');
+      ui.focusPanel('KEYPAD', `<div class="ctl"><span class="val">${(f.entry + '____').slice(0, 4).split('').join(' ')}</span></div>${this.noted('paint')}`, '0–9 — type · BACKSPACE — delete<br>ENTER — submit · Q — step back');
       this.drawLCD(f.entry, 'normal');
     }
   }
@@ -432,6 +433,9 @@ export class Level1 extends LevelBase {
       else return false;
       A.click(this.P.clock.dialPos);
       this.renderFocus();
+      // the right time is enough: no need to confirm it. (Only once the TV is on, so nobody solves it by spinning the hands.)
+      clearTimeout(this._clockT);
+      if (this.S.tvOn && this.clockRight()) this._clockT = setTimeout(() => { if (this.focus === f && this.clockRight()) this.trySetClock(); }, 450);
       return true;
     }
     if (f.kind === 'music') {
@@ -464,13 +468,23 @@ export class Level1 extends LevelBase {
     c.hourHand.rotation.z = (((h % 12) + m / 60) / 12) * PI * 2;
     c.minuteHand.rotation.z = (m / 60) * PI * 2;
   }
+  paintNote() {
+    const G = { triangle: '▲', moon: '☾', cross: '✚', circle: '◯', diamond: '◆', star: '★' }, one = (i) => `${G[this.spotSym[i]] || this.spotSym[i]} <b>${this.paintSeen.has(i) ? this.spotDigit[i] : '?'}</b>`;
+    if (this.orderSeen) this.note('paint', `Front door code: ${this.order.map(one).join(' &nbsp;')}`); else if (this.paintSeen.size) this.note('paint', `Glowing paint: ${[...this.paintSeen].map(one).join(' &nbsp;')}`);
+  }
+  save() { const p = this.g.player.pos; return { ...super.save(), paint: [...this.paintSeen], order: !!this.orderSeen, at: [p.x, p.z, this.g.player.yaw] }; }
+  restore(d) {
+    if (d.torch) { this.hasTorch = true; this.P.coffee.torch.visible = false; this.g.player.torch.on = true; }
+    super.restore(d); this.paintSeen = new Set(d.paint || []); this.orderSeen = !!d.order;
+    if (d.at) { this.g.player.pos.set(d.at[0], 0, d.at[1]); this.g.player.setView(d.at[2], -0.05); }
+  }
+  clockRight() { const f = this.focus; return !!f && f.kind === 'clock' && (f.h % 12) * 60 + f.m === this.clockT; }
+  clockText() { return `${Math.floor(this.clockT / 60) || 12}:${pad(this.clockT % 60)}`; }
   trySetClock() {
-    const f = this.focus;
-    const T = (f.h % 12) * 60 + f.m;
-    if (T === this.clockT) { this.leaveFocusSilently(); this.clockCutscene(); return; }
+    if (this.clockRight()) { this.leaveFocusSilently(); this.clockCutscene(); return; }
     this.g.audio.thud(this.P.clock.dialPos, 0.25);
     this.g.player.shake = 0.3;
-    this.say(T === (720 - this.clockT) % 720 ? 'The clock shudders, as if it almost agreed. Almost.' : 'A dull clunk inside the case. The hands drift back a little.');
+    this.say(this.S.tvOn ? `Not yet. The TV says <b>${this.clockText()}</b>.` : 'A dull clunk inside the case. It wants one particular time.');
   }
   tryMusic() {
     const f = this.focus, d = this.phoneDigits;
@@ -554,34 +568,21 @@ export class Level1 extends LevelBase {
     tv.tex.needsUpdate = true;
   }
   drawHomeVideo(c, w, h) {
-    // filmed IN THE MIRROR above the fireplace: the whole frame is reversed
-    const off = this._hv || (this._hv = document.createElement('canvas'));
-    off.width = w; off.height = h;
-    const o = off.getContext('2d');
-    const g = o.createRadialGradient(w * 0.45, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.7);
+    // a home video of this very room: the clock fills the frame, and the camcorder has stamped the time under it
+    const o = c, g = o.createRadialGradient(w * 0.5, h * 0.42, 10, w * 0.5, h * 0.5, w * 0.7);
     g.addColorStop(0, '#5a4630'); g.addColorStop(1, '#120d08'); o.fillStyle = g; o.fillRect(0, 0, w, h);
-    // the clock, seen across the room
-    o.fillStyle = '#3a1a10'; o.fillRect(w * 0.32, h * 0.08, w * 0.26, h * 0.95);
-    o.fillStyle = '#2a1208'; o.fillRect(w * 0.34, h * 0.62, w * 0.22, h * 0.4);
-    const cx = w * 0.45, cy = h * 0.32, R = 34;
-    o.fillStyle = '#d8c9a0'; o.beginPath(); o.arc(cx, cy, R, 0, 7); o.fill();
-    o.strokeStyle = '#1a120a'; o.lineWidth = 2; o.stroke();
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; o.lineWidth = i % 3 ? 1.5 : 3; o.beginPath(); o.moveTo(cx + Math.sin(a) * R * 0.92, cy - Math.cos(a) * R * 0.92); o.lineTo(cx + Math.sin(a) * R * 0.75, cy - Math.cos(a) * R * 0.75); o.stroke(); }
-    o.fillStyle = '#1a120a'; o.font = 'bold 11px serif'; o.textAlign = 'center'; o.fillText('XII', cx, cy - R * 0.5);
-    const T = this.clockT, hh = Math.floor(T / 60), mm = T % 60;
-    const ha = ((hh + mm / 60) / 12) * PI * 2, ma = (mm / 60) * PI * 2;
-    o.lineCap = 'round';
-    o.lineWidth = 4; o.beginPath(); o.moveTo(cx, cy); o.lineTo(cx + Math.sin(ha) * R * 0.5, cy - Math.cos(ha) * R * 0.5); o.stroke();
-    o.lineWidth = 2.5; o.beginPath(); o.moveTo(cx, cy); o.lineTo(cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82); o.stroke();
-    // the pendulum, frozen
-    o.fillStyle = '#b8963a'; o.beginPath(); o.arc(cx, h * 0.82, 10, 0, 7); o.fill(); o.fillRect(cx - 1, cy + R, 2, h * 0.82 - cy - R);
-    // a lamp glow, the couch arm, the gilt mirror frame
-    o.fillStyle = 'rgba(255,190,110,0.35)'; o.beginPath(); o.arc(w * 0.85, h * 0.3, 30, 0, 7); o.fill();
-    o.fillStyle = '#2a3422'; o.fillRect(w * 0.66, h * 0.7, w * 0.4, h * 0.3);
-    o.strokeStyle = '#b08a3a'; o.lineWidth = 12; o.strokeRect(6, 6, w - 12, h - 12);
-    o.fillStyle = '#fff'; o.font = '22px VT323'; o.textAlign = 'left';
-    o.fillText('REC ●', 20, 34); o.fillText('DEC 16 1996', 20, h - 22); o.fillText('THE CLOCK STOPPED', w - 200, h - 22);
-    c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(off, 0, 0); c.restore();
+    o.fillStyle = 'rgba(255,190,110,0.12)'; o.beginPath(); o.arc(w * 0.88, h * 0.4, 26, 0, 7); o.fill(); // a lamp behind it
+    o.fillStyle = '#3a1a10'; o.fillRect(w * 0.27, 0, w * 0.46, h); o.fillStyle = '#4c2416'; o.fillRect(w * 0.29, 0, w * 0.02, h); o.fillRect(w * 0.69, 0, w * 0.02, h);
+    const cx = w * 0.5, cy = h * 0.41, R = 66;
+    o.fillStyle = '#7a6226'; o.beginPath(); o.arc(cx, cy, R + 6, 0, 7); o.fill(); o.fillStyle = '#9c8f6c'; o.beginPath(); o.arc(cx, cy, R, 0, 7); o.fill();
+    o.strokeStyle = o.fillStyle = '#0a0604'; o.textAlign = 'center'; o.textBaseline = 'middle'; o.font = 'bold 16px Georgia, serif';
+    for (let i = 0; i < 60; i++) { const a = (i / 60) * PI * 2, l = i % 5 ? 0.95 : 0.9; o.lineWidth = i % 5 ? 1 : 2.5; o.beginPath(); o.moveTo(cx + Math.sin(a) * R * 0.99, cy - Math.cos(a) * R * 0.99); o.lineTo(cx + Math.sin(a) * R * l, cy - Math.cos(a) * R * l); o.stroke(); }
+    for (let i = 1; i <= 12; i++) { const a = (i / 12) * PI * 2; o.fillText(i, cx + Math.sin(a) * R * 0.76, cy - Math.cos(a) * R * 0.76); }
+    const T = this.clockT, hh = Math.floor(T / 60), mm = T % 60, ha = ((hh + mm / 60) / 12) * PI * 2, ma = (mm / 60) * PI * 2;
+    o.lineCap = 'round'; o.lineWidth = 7; o.beginPath(); o.moveTo(cx, cy); o.lineTo(cx + Math.sin(ha) * R * 0.46, cy - Math.cos(ha) * R * 0.46); o.stroke();
+    o.lineWidth = 4; o.beginPath(); o.moveTo(cx, cy); o.lineTo(cx + Math.sin(ma) * R * 0.72, cy - Math.cos(ma) * R * 0.72); o.stroke(); o.beginPath(); o.arc(cx, cy, 5, 0, 7); o.fill();
+    o.textAlign = 'left'; o.textBaseline = 'alphabetic'; o.fillStyle = '#fff'; o.font = '22px VT323'; o.fillText('REC ●', 16, 30); o.fillText('DEC 16', 16, h - 16);
+    o.fillStyle = 'rgba(0,0,0,0.72)'; o.fillRect(w * 0.27, h - 56, w * 0.46, 48); o.fillStyle = '#fff4c8'; o.textAlign = 'center'; o.font = '54px VT323'; o.fillText(this.clockText(), w * 0.5, h - 18); o.textAlign = 'left';
   }
   updateVCR(t) {
     const m = this.P.tv.vcr, c = m.userData.ctx;
@@ -685,7 +686,7 @@ export class Level1 extends LevelBase {
       () => A.whisper(this.g.player.pos.clone().add(V(0, 1.6, 0)).sub(this.g.player.fwd.clone().multiplyScalar(1.5))),
       () => { for (let i = 0; i < 3; i++) setTimeout(() => A.thud(V(5, 1.2, 4.3), 0.55), i * 420); },
       () => A.creak(V(7.4, 3.4, -1.5), 1.6, 0.12, 60),
-      () => { if (S.tvOn) { const keep = this.tvOverride; this.tvOverride = (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); }; this.drawTV(); setTimeout(() => { this.tvOverride = keep; this.drawTV(); }, 1800); A.channel(this.P.tv.pos); } },
+      () => { if (S.tvOn && !this.tvOverride) { const keep = null; this.tvOverride = (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); }; this.drawTV(); setTimeout(() => { this.tvOverride = keep; this.drawTV(); }, 1800); A.channel(this.P.tv.pos); } },
       () => A.burst({ pos: V(9.6, 1, -4.1), type: 'brown', f: 400, ft: 'lowpass', d: 0.6, gain: 0.25, rev: 0.6 }),
     ];
     pool[Math.floor(Math.random() * pool.length)]();
@@ -751,10 +752,10 @@ export class Level1 extends LevelBase {
       tv.smat.uniforms.roll.value = 0.5;
       await d.task(1.2, (k) => { tv.smat.uniforms.roll.value = 0.5 * (1 - k); });
       await d.move({ path: [V(-1.9, 1.05, -1.9), V(-2.05, 0.8, -2.7)], look: [V(-2.17, 0.6, -3.33)], dur: 3.5, ez: 'sine', fov: 50 });
-      d.sub('Channel 3. A home video of this room… filmed in a mirror?', 3.2);
+      d.sub(`Channel 3. A home video. The clock in this room, stopped at ${this.clockText()}.`, 3.6);
       await d.wait(3.2);
     });
-    this.say('Click the TV again to change channel.', 3000);
+    this.say('Set the grandfather clock next to the TV to the same time.', 4200);
   }
 
   async clockCutscene() {
@@ -866,7 +867,7 @@ export class Level1 extends LevelBase {
       await d.wait(0.8);
     });
     A.duckAll(1);
-    this.say(`First ${d0[0]}, middle ${d0[1]}, last ${d0[2]}… the music box.`, 4200);
+    this.note('phone', `Music box: <b>${d0.join(' ')}</b>`); this.say(`First ${d0[0]}, middle ${d0[1]}, last ${d0[2]}… the music box.`, 4200);
   }
 
   // ===================================================================== hints / objective
@@ -892,7 +893,7 @@ export class Level1 extends LevelBase {
       remote: ['The TV is stuck on static. Every set like that has a remote somewhere.', 'Where do remotes always end up?', 'Search the couch cushions (all three).'],
       batteries: ['The remote is dead. This house must have batteries somewhere.', 'Old houses keep everything in the dining room sideboard.', 'Open the sideboard drawers in the dining room.'],
       tv: ['You have a working remote now.', 'Use it on the TV.', 'Look at the TV and press E.'],
-      clock: ['Flip through the channels. One of them is a home video.', 'The home video was filmed in the mirror over the fireplace. Everything in it is reversed — even the clock.', `Mirror the hands: the real time is 12:00 minus what you see on screen. Set the grandfather clock to that.`],
+      clock: ['Channel 3 is a home video of this room. Look at the clock in it.', 'The grandfather clock next to the TV has stopped. Set it to the time on the TV.', `Set the grandfather clock to ${this.clockText()}.`],
       takefuse: ['The clock case swung open.', 'Something fell to the bottom of the case.', 'Take the fuse from the bottom of the grandfather clock.'],
       fusebox: ['A house with no power has a fuse box somewhere.', 'Closets under stairs are where these things live.', 'Open the closet under the stairs in the foyer, open the fuse box, insert the fuse.'],
       phone: ['Listen.', 'Something in the foyer is ringing.', 'Answer the red phone on the hall table.'],
@@ -950,11 +951,18 @@ export class Level1 extends LevelBase {
     this.glowCharge = Math.min(1, Math.max(0, this.glowCharge + (mainsLight * 0.12 - 0.003) * dt));
     const dark = Math.max(0, Math.min(1, 1 - L.houseLight * 1.8));
     (this.glows || []).forEach((m, i) => { m.material.opacity = this.glowCharge * dark * (0.82 + 0.18 * Math.sin(t * 1.7 + i * 2)); });
+    // paint you have looked at in the dark goes in the notebook, in the order channel 9 gives
+    if (dark * this.glowCharge > 0.3 && g.player.enabled && (this._pt = (this._pt || 0) + dt) > 0.25) {
+      this._pt = 0; const cam = g.gfx.camera, p = this._pv || (this._pv = new THREE.Vector3());
+      (this.glows || []).forEach((m, i) => { if (this.paintSeen.has(i)) return; m.getWorldPosition(p).sub(cam.position); const d = p.length(); if (d < 6.5 && p.dot(g.player.fwd) / d > 0.955) { this.paintSeen.add(i); g.audio.click(); this.paintNote(); } });
+    }
+    if (S.tvOn && S.tvCh === 9 && S.power && !this.orderSeen && g.player.pos.distanceTo(this._tvp || (this._tvp = V(-2, 0, -3.3))) < 4.5) { this.orderSeen = true; this.paintNote(); }
     // ambient scares
     if (this.running && !g.director.active) {
       this.nextEvent -= dt;
       if (this.nextEvent <= 0) { this.ambientEvent(); this.nextEvent = 35 + Math.random() * 45; }
     }
+    if (this.focus) { this.inspectLight.position.copy(g.gfx.camera.position).add(V(0.1, 0.14, 0.05)); this.inspectLight.intensity += (0.4 - this.inspectLight.intensity) * Math.min(1, dt * 4); } else if (!this.inspecting) this.inspectLight.intensity = 0;
     this.updateCommon(dt, t);
     g.audio.fireLevel = L.fireLevel ?? 1;
   }

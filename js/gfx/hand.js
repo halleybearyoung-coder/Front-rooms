@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mesh, lathe, rbox } from './builder.js';
 import { patch, glowSprite } from './reflect.js';
+import { noMicro } from './shading.js';
 import { fabric } from './textures.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -40,7 +41,7 @@ export class Hand {
     g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.userData.noAO = true; o.userData.keepMaterial = true; o.renderOrder = 3; } }); g.visible = false;
     this.show = 0; this.q = new THREE.Quaternion(); this.off = V(0, 0, 0); this.e = new THREE.Euler();
   }
-  attach(scene) { scene.add(this.root); if (!this.glow) { this.glow = glowSprite(scene, V(0, 0, 0), new THREE.Color(1, 0.93, 0.78), 0.34); } else scene.add(this.glow); }
+  attach(scene) { if (!this._nm) { this._nm = true; noMicro(this.root); } scene.add(this.root); if (!this.glow) { this.glow = glowSprite(scene, V(0, 0, 0), new THREE.Color(1, 0.93, 0.78), 0.34); } else scene.add(this.glow); }
   update(dt, cam, player, on, visible) {
     this.show += ((visible ? 1 : 0) - this.show) * Math.min(1, dt * 7); const s = this.show, vis = s > 0.02; this.root.visible = vis; this.glow.visible = vis && on; this.lens.color.setRGB(...(on ? [9, 8, 6.2] : [0.05, 0.048, 0.04])); if (!vis) return;
     const T = player.torch, b = player.bob, a = player.bobAmt, sway = Math.sin(performance.now() * 0.0011) * 0.0025;

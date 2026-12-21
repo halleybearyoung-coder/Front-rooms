@@ -3,7 +3,7 @@ import { fbm, canvas, tex, heightToNormal, noiseHash as hash, liteTextures } fro
 
 const PI = Math.PI, S0 = (n) => (liteTextures() ? Math.max(64, n / 4) : n);
 // shade a painted canvas with a per-pixel function and derive a normal map from its height
-function finish(c, fn, strength, rough = false) {
+export function finish(c, fn, strength, rough = false) {
   const w = c.width, h = c.height, x = c.getContext('2d'), im = x.getImageData(0, 0, w, h), d = im.data, hg = new Float32Array(w * h), rc = rough ? canvas(w, h) : null, rx = rough ? rc.getContext('2d') : null, ri = rough ? rx.createImageData(w, h) : null;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i, [m, ht, ro] = fn(i / w, j / h, i, j, d[k * 4]); d[k * 4] = Math.min(255, d[k * 4] * m); d[k * 4 + 1] = Math.min(255, d[k * 4 + 1] * m); d[k * 4 + 2] = Math.min(255, d[k * 4 + 2] * m); hg[k] = ht; if (rough) { ri.data[k * 4] = 0; ri.data[k * 4 + 1] = ro * 255; ri.data[k * 4 + 2] = 0; ri.data[k * 4 + 3] = 255; } }
   x.putImageData(im, 0, 0); if (rough) rx.putImageData(ri, 0, 0);

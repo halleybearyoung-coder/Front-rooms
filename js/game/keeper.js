@@ -8,11 +8,12 @@ import * as THREE from 'three';
 import { Keeper } from '../motel/keeper.js';
 import { ROOMS } from '../motel/motel.js';
 import { blocked } from './watchers.js';
+import { noMicro } from '../gfx/shading.js';
 
 const CELL = 0.3, X0 = -7.2, Z0 = -31.2, NX = 82, NZ = 134, SPEED = { push: 0.92, walk: 1.5, hunt: 3.85, answer: 2.1, back: 1.35 }, KILL = 0.72;
 export class KeeperAI {
   constructor(level) {
-    this.lv = level; this.g = level.g; this.P = level.P; this.L = level.L; this.model = new Keeper(level.M, !!this.g.gfx.q.lite); level.scene.add(this.model.root);
+    this.lv = level; this.g = level.g; this.P = level.P; this.L = level.L; this.model = new Keeper(level.M, !!this.g.gfx.q.lite); level.scene.add(this.model.root); noMicro(this.model.root);
     this.pos = new THREE.Vector3(0, 0, -26); this.rot = 0; this.cartPos = new THREE.Vector3(0, 0, 90); this.cartRot = 0; this.state = 'off'; this.t = 0; this.path = []; this.walk = 0; this.stop = 0; this.fear = 0; this.speed = 0; this.v = new THREE.Vector3(); this.remote = null; this.free = false; this.seq = 0;
     // stops on her round: where she stands, and what she faces there
     this.round = [...[1, 2, 3, 4, 0, 5].map((i) => ({ x: ROOMS[i].s * 0.62, z: ROOMS[i].doorZ, face: ROOMS[i].s > 0 ? Math.PI / 2 : -Math.PI / 2, door: ROOMS[i].n, wait: 8 }))]; const [r102, r103, r104, r105, r101, r106] = this.round;
