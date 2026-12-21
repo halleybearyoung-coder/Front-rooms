@@ -50,7 +50,7 @@ export class FX {
     this.dust.frustumCulled = false; this.dust.renderOrder = 6;
     this.scene.add(this.dust);
     // ---- torch beam
-    const cone = new THREE.CylinderGeometry(0.02, 1.25, 4.2, 32, 1, true);
+    const cone = new THREE.CylinderGeometry(0.02, 1.25, 4.2, 48, 6, true);
     cone.translate(0, -2.1, 0); cone.rotateX(-Math.PI / 2); // tip at origin, opening along +z (lookAt aims +z)
     this.beamMat = beamMaterial();
     this.beam = new THREE.Mesh(cone, this.beamMat);
@@ -108,9 +108,9 @@ export class FX {
     u.time.value = t;
     u.fOn.value = torch.on ? 1 : 0;
     u.fPos.value.copy(torch.pos); u.fDir.value.copy(torch.dir);
-    u.scale.value = 7.0 * (innerHeight / 900) * (window.gfx ? window.gfx.pixelRatio : 1);
+    u.scale.value = 7.0 * (innerHeight / 900) * (window.game ? window.game.gfx.pixelRatio : 1);
     // beam
-    this.beam.visible = torch.on;
+    this.beam.visible = torch.on && !this.lite;
     this.beam.position.copy(torch.pos);
     this.beam.lookAt(torch.pos.clone().add(torch.dir));
     this.beamMat.uniforms.time.value = t;

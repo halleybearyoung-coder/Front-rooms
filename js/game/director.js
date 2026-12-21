@@ -46,12 +46,14 @@ export class Director {
   }
 
   // ------------------------------------------------------------ camera
-  setShot(pos, look, roll = 0) { this.pos.copy(pos); this.look.copy(look); this.roll = roll; }
+  // a cut also cancels any camera move still running from the previous shot
+  setShot(pos, look, roll = 0) { this.shot = (this.shot || 0) + 1; this.pos.copy(pos); this.look.copy(look); this.roll = roll; }
   move({ path, look, dur = 3, ez = 'inOut', roll = null, fov = null }) {
     const pc = path.length > 1 ? new THREE.CatmullRomCurve3(path.map((p) => p.clone()), false, 'centripetal') : null;
     const lk = Array.isArray(look) ? (look.length > 1 ? new THREE.CatmullRomCurve3(look.map((p) => p.clone()), false, 'centripetal') : look[0]) : look;
-    const r0 = this.roll, f0 = this.fov;
+    const r0 = this.roll, f0 = this.fov, shot = this.shot;
     return this.task(dur, (k) => {
+      if (shot !== this.shot) return;
       if (pc) pc.getPoint(k, this.pos); else this.pos.copy(path[0]);
       if (lk && typeof lk.getPoint === 'function') lk.getPoint(k, this.look); else if (lk) this.look.copy(lk);
       if (roll !== null) this.roll = r0 + (roll - r0) * k;
@@ -115,6 +117,7 @@ export class Director {
     if (this.active) return;
     this.active = true; this.skipping = false; this.skippable = skippable;
     this.player.enabled = false;
+    clearTimeout(this.ui._sayT); this.ui.subtitle(null);
     this.pos.copy(this.cam.position);
     this.cam.getWorldDirection(this.look); this.look.multiplyScalar(2).add(this.cam.position);
     this.roll = 0; this.fov = 72;

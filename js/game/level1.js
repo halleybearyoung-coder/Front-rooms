@@ -9,12 +9,13 @@ import { mulberry, STAIRS } from '../world/house.js';
 import { glowTexture, SYMBOLS } from '../world/fx.js';
 import { flashlightModel, fuseModel, keyModel } from '../world/props.js';
 import { rbox, mesh } from '../gfx/builder.js';
+import { LevelBase } from './levelbase.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PI = Math.PI;
 const ITEMS = {
-  torch: { name: 'FLASHLIGHT', desc: 'Heavy. The batteries rattle a little. Press F to switch it on.' },
-  remote: { name: 'TV REMOTE', desc: 'Sticky. Too light in the hand. The battery cover is missing, and so are the batteries.' },
+  torch: { scale: 1.6, name: 'FLASHLIGHT', desc: 'Heavy. The batteries rattle a little. Press F to switch it on.' },
+  remote: { scale: 1.5, name: 'TV REMOTE', desc: 'Sticky. Too light in the hand. The battery cover is missing, and so are the batteries.' },
   batteries: { name: 'BATTERIES', desc: 'Two AA batteries, still in the blister pack. Best before 12/96.' },
   fuse: { name: 'FUSE', desc: 'A glass cartridge fuse, 60 amp. The wire inside is intact. Someone hid this on purpose.' },
   key: { name: 'BRASS KEY', desc: 'Heavy and old, and somehow warm. It smells like the fireplace.' },
@@ -28,31 +29,17 @@ const DEFAULT_STATE = {
 const CHANNELS = [3, 5, 9, 2, 7];
 const pad = (n) => String(n).padStart(2, '0');
 
-export class Level1 {
+export class Level1 extends LevelBase {
   constructor(game) {
-    this.g = game;
+    super(game, { scene: game.gfx.scene, items: ITEMS, defaults: DEFAULT_STATE, label: 'LEVEL 1 · THE FRONT ROOM' });
     const { W } = game;
     this.W = W; this.P = W.P; this.L = W.lights; this.fx = W.fx; this.M = W.M;
-    this.scene = game.gfx.scene;
-    this.hits = [];
-    this.tweens = [];
-    this.ray = new THREE.Raycaster();
-    this.ray.far = 2.5;
-    this.S = { ...DEFAULT_STATE };
-    this.hasTorch = false;
     this.glowCharge = 0;
-    this.focus = null;
-    this.inspecting = null;
-    this.hintLvl = 0; this.hintStage = '';
     this.nextEvent = 40;
-    this.time = 0;
-    this.running = false;
     this.models = {
       torch: flashlightModel(this.M), fuse: fuseModel(this.M), key: keyModel(this.M),
       remote: this.remoteModel(), batteries: this.batteryModel(),
     };
-    this.inspectLight = new THREE.PointLight(0xfff2e0, 0, 2.5, 2);
-    this.scene.add(this.inspectLight);
     this.build();
   }
 
@@ -78,15 +65,6 @@ export class Level1 {
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.016, 0.06), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.1 }));
     g.add(pack);
     return g;
-  }
-
-  hit(id, center, size, label, use, parent = this.scene, rotY = 0) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), new THREE.MeshBasicMaterial({ visible: false }));
-    m.position.copy(center); m.rotation.y = rotY;
-    m.userData.inter = { id, label, use };
-    parent.add(m);
-    this.hits.push(m);
-    return m;
   }
 
   build() {
@@ -179,21 +157,6 @@ export class Level1 {
   }
 
   // ===================================================================== state sync
-  set(k, v) {
-    if (this.S[k] === v) return;
-    const prev = this.S[k];
-    this.S[k] = v;
-    this.react(k, v, prev, true);
-    if (this.g.net && this.g.net.online) this.g.net.setState({ [k]: v });
-  }
-  applyRemote(obj) {
-    for (const [k, v] of Object.entries(obj || {})) {
-      if (!(k in DEFAULT_STATE) || this.S[k] === v) continue;
-      const prev = this.S[k];
-      this.S[k] = v;
-      this.react(k, v, prev, false);
-    }
-  }
   // world reactions to a state change; local = this client caused it
   react(k, v, prev, local) {
     const P = this.P, A = this.g.audio;
@@ -238,12 +201,6 @@ export class Level1 {
   }
 
   // ===================================================================== small helpers
-  say(text, ms = 3600) { this.g.ui.say(text, ms); }
-  tween(dur, fn, ez = (k) => k * k * (3 - 2 * k)) {
-    return new Promise((res) => this.tweens.push({ t: 0, dur, fn, ez, res }));
-  }
-  hasItem(id) { return this.S[id] === 'inv'; }
-
   inventoryList() {
     const ui = this.g.ui, list = [];
     if (this.hasTorch) list.push({ id: 'torch', name: this.g.player.torch.on ? 'TORCH · ON' : 'TORCH', icon: ui.icon('torch', this.models.torch) });
@@ -286,7 +243,6 @@ export class Level1 {
       this._cushionBusy = false;
     });
   }
-  wait(s) { return this.tween(s, () => {}); }
 
   useDrawer(i) {
     const open = !this.S[`drawer${i}`];
@@ -436,50 +392,12 @@ export class Level1 {
     this.say(lines, 4200);
   }
 
-  // ===================================================================== inspect (item close-up)
-  inspect(id) {
-    return new Promise((res) => {
-      const obj = this.models[id].clone(true);
-      obj.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
-      const scale = id === 'torch' ? 1.6 : id === 'remote' ? 1.5 : 2.6;
-      obj.scale.setScalar(scale);
-      this.scene.add(obj);
-      this.inspecting = { obj, id, res, rx: 0.4, ry: 0, t: 0 };
-      this.g.player.enabled = false;
-      this.g.ui.inspectPanel(ITEMS[id].name, ITEMS[id].desc);
-      this.g.ui.hud(false);
-      this.g.gfx.bokeh.enabled = true;
-      Object.assign(this.g.gfx.bokeh.uniforms.focus, { value: 0.38 });
-      this.g.gfx.bokeh.uniforms.aperture.value = 0.02; this.g.gfx.bokeh.uniforms.maxblur.value = 0.012;
-    });
-  }
-  inspectRotate(dx, dy) { if (this.inspecting) { this.inspecting.ry += dx * 0.01; this.inspecting.rx += dy * 0.01; } }
-  closeInspect() {
-    const I = this.inspecting; if (!I || I.t < 0.4) return;
-    this.inspecting = null;
-    I.obj.removeFromParent();
-    this.inspectLight.intensity = 0;
-    this.g.ui.inspectPanel(null);
-    this.g.ui.hud(true);
-    this.g.gfx.bokeh.enabled = false;
-    this.g.player.enabled = true;
-    this.g.audio.pickup();
-    I.res();
-  }
-
   // ===================================================================== focus puzzles
-  enterFocus(kind, pos, look) {
-    this.focus = { kind };
-    this.g.director.enterFocus(pos, look);
-    this.g.ui.prompt(null);
-  }
   leaveFocus() {
     if (!this.focus) return;
     if (this.focus.kind === 'clock') this.focusMemory = { h: this.focus.h, m: this.focus.m };
     if (this.focus.kind === 'music') this.musicMemory = this.focus.w;
-    this.focus = null;
-    this.g.director.leaveFocus();
-    this.g.ui.focusPanel(null);
+    super.leaveFocus();
   }
   renderFocus() {
     const f = this.focus, ui = this.g.ui; if (!f) return;
@@ -582,7 +500,6 @@ export class Level1 {
     f.entry = '';
     setTimeout(() => { if (this.focus && this.focus.kind === 'keypad') this.renderFocus(); }, 900);
   }
-  leaveFocusSilently() { this.focus = null; this.g.ui.focusPanel(null); this.g.director.focus = null; if (!this.g.director.active) this.g.player.enabled = true; }
 
   drawLCD(text, mode) {
     const kp = this.P.door.keypad, m = kp.lcd, c = m.userData.ctx;
@@ -970,10 +887,7 @@ export class Level1 {
     return 'door';
   }
   hint() {
-    const st = this.stage();
-    if (st !== this.hintStage) { this.hintStage = st; this.hintLvl = 0; }
-    this.hintLvl = Math.min(3, this.hintLvl + 1);
-    const H = {
+    this.hintFrom({
       torch: ['It is dark. Check the coffee table.', 'There is a flashlight on the coffee table.', 'Look at the coffee table and press E.'],
       remote: ['The TV is stuck on static. Every set like that has a remote somewhere.', 'Where do remotes always end up?', 'Search the couch cushions (all three).'],
       batteries: ['The remote is dead. This house must have batteries somewhere.', 'Old houses keep everything in the dining room sideboard.', 'Open the sideboard drawers in the dining room.'],
@@ -987,8 +901,7 @@ export class Level1 {
       deadbolt: ['The front door has a deadbolt.', 'You have a key.', 'Use the brass key on the front door.'],
       code: ['Channel 9 shows four symbols, in order.', 'Glow paint needs light to charge, then darkness to show. The ALL switch is by the front door.', 'Charge the paint with the lights on, then switch ALL off. Six symbols are painted around the house — only the four from channel 9 count, in that order. Type their digits on the keypad.'],
       door: ['Both locks are open.', 'Go.', 'Open the front door.'],
-    }[st];
-    this.g.ui.hint(H[this.hintLvl - 1], this.hintLvl);
+    });
   }
   objective() {
     const S = this.S;
@@ -1010,11 +923,7 @@ export class Level1 {
     const g = this.g, P = this.P, L = this.L, S = this.S;
     this.time += dt;
     // tweens
-    if (this.tweens.length) {
-      L.markShadows();
-      for (const tw of this.tweens) { tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(tw.ez(k)); if (k >= 1) tw.done = true; }
-      const done = this.tweens.filter((x) => x.done); this.tweens = this.tweens.filter((x) => !x.done); done.forEach((x) => x.res());
-    }
+    if (this.updateTweens(dt)) L.markShadows();
     // TV
     P.tv.smat.uniforms.time.value = t;
     if (S.tvOn && S.tvCh === 3 && Math.floor(t * 4) !== this._hvf) { this._hvf = Math.floor(t * 4); }
@@ -1046,41 +955,8 @@ export class Level1 {
       this.nextEvent -= dt;
       if (this.nextEvent <= 0) { this.ambientEvent(); this.nextEvent = 35 + Math.random() * 45; }
     }
-    // inspect
-    const I = this.inspecting;
-    if (I) {
-      I.t += dt;
-      const cam = g.gfx.camera;
-      const k = Math.min(1, I.t / 0.5), e = 1 - Math.pow(1 - k, 3);
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
-      const target = cam.position.clone().addScaledVector(fwd, 0.38);
-      I.obj.position.copy(target).add(new THREE.Vector3(0, -0.25 * (1 - e), 0));
-      I.obj.quaternion.copy(cam.quaternion);
-      I.obj.rotateX(I.rx); I.obj.rotateY(I.ry + t * 0.25);
-      this.inspectLight.position.copy(cam.position).addScaledVector(fwd, 0.1).add(new THREE.Vector3(0.15, 0.2, 0));
-      this.inspectLight.intensity = 0.9 * e;
-    }
-    // interaction ray
-    if (g.player.enabled && !this.focus && !I && !g.director.active) {
-      this.ray.setFromCamera(new THREE.Vector2(0, 0), g.gfx.camera);
-      const hits = this.ray.intersectObjects(this.hits, false);
-      let found = null;
-      for (const h of hits) { const lab = h.object.userData.inter.label(); if (lab) { found = { lab, it: h.object.userData.inter }; break; } }
-      this.hover = found;
-      g.ui.prompt(found ? found.lab : null);
-    } else { this.hover = null; g.ui.prompt(null); }
-    // HUD
-    if (Math.floor(t * 2) !== this._hudT) {
-      this._hudT = Math.floor(t * 2);
-      g.ui.objective(this.objective());
-      g.ui.inventory(this.inventoryList());
-      g.audio.fireLevel = this.L.fireLevel ?? 1;
-    }
-  }
-  interact() {
-    if (this.inspecting) { this.closeInspect(); return; }
-    if (this.focus) return;
-    if (this.hover) this.hover.it.use();
+    this.updateCommon(dt, t);
+    g.audio.fireLevel = L.fireLevel ?? 1;
   }
 }
 

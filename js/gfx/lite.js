@@ -1,0 +1,44 @@
+// Chromebook mode (XLOW). Physically based materials are swapped for cheap Lambert ones (no normal maps, no
+// reflections, no grime noise) and the frame is drawn straight to the screen with no post-processing at all.
+// Everything is reversible at runtime: each lite material remembers the real one it stands in for.
+import * as THREE from 'three';
+
+const isPbr = (m) => m && m.isMeshStandardMaterial; // also true for MeshPhysicalMaterial
+
+// kept outside the materials: a reference inside userData would break material.clone()
+const LITE = new WeakMap(), REAL = new WeakMap();
+export const realOf = (m) => REAL.get(m) || m;
+function liteOf(src) {
+  if (LITE.has(src)) return LITE.get(src);
+  const metal = src.metalness > 0.5;
+  const m = new THREE.MeshLambertMaterial({
+    map: src.map, alphaMap: src.alphaMap, alphaTest: src.alphaTest, side: src.side, vertexColors: src.vertexColors,
+    transparent: src.transparent, opacity: src.opacity, depthWrite: src.depthWrite, emissiveMap: src.emissiveMap, fog: src.fog,
+    polygonOffset: src.polygonOffset, polygonOffsetFactor: src.polygonOffsetFactor, polygonOffsetUnits: src.polygonOffsetUnits,
+  });
+  m.color.copy(src.color).multiplyScalar(metal ? 0.65 : 1);
+  REAL.set(m, src); LITE.set(src, m);
+  return m;
+}
+
+export class LiteSwap {
+  constructor() { this.on = false; }
+  // called every frame in lite mode: also catches materials that game code reassigned (bulbs, new objects)
+  sync(scene) {
+    this.on = true;
+    scene.traverse((o) => {
+      if (!o.isMesh || o.userData.keepMaterial) return; // (the hand's shader knows to ignore the torch it is holding)
+      if (isPbr(o.material)) o.material = liteOf(o.material);
+      const m = o.material, s = REAL.get(m);
+      if (!s) return;
+      m.emissive.copy(s.emissive); m.emissiveIntensity = s.emissiveIntensity * (s.userData.liteGlow ?? 1);
+      m.opacity = s.opacity;
+      if (s.userData.liteColor) m.color.copy(s.color);
+    });
+  }
+  restore(scene) {
+    if (!this.on) return;
+    this.on = false;
+    scene.traverse((o) => { if (o.isMesh && REAL.has(o.material)) o.material = REAL.get(o.material); });
+  }
+}

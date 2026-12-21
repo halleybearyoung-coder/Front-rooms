@@ -76,7 +76,7 @@ export class Lighting {
     fl.shadow.mapSize.set(1024, 1024);
     fl.shadow.camera.near = 0.08; fl.shadow.camera.far = 20;
     fl.shadow.bias = -0.0002; fl.shadow.normalBias = 0.02;
-    fl.map = flashlightCookie();
+    fl.map = this.cookie = flashlightCookie();
     scene.add(fl, fl.target);
 
     // remote players' torches (pre-allocated)
@@ -100,6 +100,17 @@ export class Lighting {
   }
   static(l) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; this.shadowLights.push(l); }
   markShadows() { for (const l of this.shadowLights) l.shadow.needsUpdate = true; }
+
+  // Chromebook mode: only the moon keeps a (static, hard-edged) shadow; small fill lights go away entirely.
+  setLite(on, q) {
+    for (const l of this.shadowLights) if (l !== this.moon) l.castShadow = !on;
+    this.torch.castShadow = !on; this.torch.map = on ? null : this.cookie;
+    for (const l of [this.street, this.lampFill, this.tv, this.closet, this.kitchen, ...this.remoteTorches]) l.visible = !on;
+    this.hemi.intensity = on ? 1.5 : 0.35;
+    const ms = this.moon.shadow;
+    if (ms.mapSize.x !== q.shadowRes) { ms.mapSize.set(q.shadowRes, q.shadowRes); if (ms.map) { ms.map.dispose(); ms.map = null; } }
+    this.markShadows();
+  }
 
   setPower(p) { this.power = p; this.refresh(); }
   setMaster(on) { this.master = on; this.refresh(); }

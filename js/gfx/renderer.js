@@ -10,17 +10,31 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { FilmShader } from './shaders.js';
-import { setAnisotropy } from './textures.js';
+import { setAnisotropy, setTextureScale } from './textures.js';
+import { LiteSwap } from './lite.js';
 
 export const QUALITY = {
-  low: { ratio: 0.75, ao: false, shadowRes: 512, bloom: true, shafts: false, mirror: 256, label: 'LOW' },
-  medium: { ratio: 1.0, ao: false, shadowRes: 1024, bloom: true, shafts: true, mirror: 384, label: 'MEDIUM' },
-  high: { ratio: 1.25, ao: true, shadowRes: 2048, bloom: true, shafts: true, mirror: 512, label: 'HIGH' },
-  ultra: { ratio: 2.0, ao: true, shadowRes: 2048, bloom: true, shafts: true, mirror: 768, label: 'ULTRA' },
+  // Chromebook mode: half resolution, no post-processing, no PBR, one static shadow map
+  xlow: { ratio: 0.55, ao: false, shadowRes: 512, bloom: false, shafts: false, mirror: 64, reflect: 0, rain: 260, lite: true, label: 'XLOW' },
+  low: { ratio: 0.75, msaa: 0, ao: false, shadowRes: 512, bloom: true, shafts: false, mirror: 256, reflect: 0, rain: 900, label: 'LOW' },
+  medium: { ratio: 1.0, msaa: 2, ao: false, shadowRes: 1024, bloom: true, shafts: true, mirror: 384, reflect: 0.35, rain: 1800, label: 'MEDIUM' },
+  high: { ratio: 1.25, msaa: 4, ao: true, shadowRes: 2048, bloom: true, shafts: true, mirror: 512, reflect: 0.42, rain: 3000, label: 'HIGH' },
+  ultra: { ratio: 2.0, msaa: 4, ao: true, shadowRes: 4096, bloom: true, shafts: true, mirror: 768, reflect: 0.75, rain: 4500, label: 'ULTRA' },
 };
+
+// Chromebooks get Chromebook mode by default; anyone can switch it on or off in the menu.
+export function defaultQuality() {
+  const saved = localStorage.getItem('fr_quality');
+  if (saved && QUALITY[saved]) return saved;
+  return /\bCrOS\b/.test(navigator.userAgent) ? 'xlow' : 'high';
+}
 
 export class Gfx {
   constructor(container) {
+    this.qualityName = defaultQuality();
+    this.q = QUALITY[this.qualityName];
+    setTextureScale(this.q.lite ? 0.25 : 1);
+    this.texLite = !!this.q.lite; // what the textures were built for
     RectAreaLightUniformsLib.init();
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -29,13 +43,13 @@ export class Gfx {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(r.domElement);
-    setAnisotropy(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    setAnisotropy(Math.min(this.q.lite ? 2 : 16, r.capabilities.getMaxAnisotropy()));
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.03, 120);
     this.frame = 0;
-    this.qualityName = localStorage.getItem('fr_quality') || 'high';
-    this.q = QUALITY[this.qualityName] || QUALITY.high;
+    this.lite = new LiteSwap();
+    this.liteOverlay = document.getElementById('liteov');
     this.buildComposer();
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -49,6 +63,11 @@ export class Gfx {
 
     this.gtao = new GTAOPass(this.scene, this.camera, w, h);
     this.gtao.output = GTAOPass.OUTPUT.Default;
+    // light cones, glass, halos and fences must not write into the AO depth, or they shade whatever is behind them
+    this.gtao.overrideVisibility = function () {
+      const cache = this._visibilityCache;
+      this.scene.traverse((o) => { cache.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (o.isMesh && o.material && (o.material.transparent || o.material.userData.noAO))) o.visible = false; });
+    };
     this.gtao.blendIntensity = 0.85;
     this.gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
     this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
@@ -59,6 +78,8 @@ export class Gfx {
     c.addPass(this.bokeh);
 
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.55, 0.55, 0.82);
+    // a lamp a few centimetres from its own glass can reach values in the hundreds; without a ceiling that floods the frame
+    const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min(texture2D( tDiffuse, vUv ), vec4(7.0));'); hp.needsUpdate = true;
     c.addPass(this.bloom);
 
     c.addPass(new OutputPass());
@@ -79,8 +100,24 @@ export class Gfx {
   }
 
   applyQuality() {
+    // multisample only the buffer the scene itself is drawn into; the full-screen passes don't need it
+    const rt = this.composer.renderTarget2, want = this.q.lite ? 0 : this.q.msaa || 0; if (rt.samples !== want) { rt.samples = want; rt.dispose(); }
+    this.fxaa.enabled = !want || want < 4;
     this.gtao.enabled = this.q.ao;
     this.bloom.enabled = this.q.bloom;
+    const type = this.q.lite ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    if (this.renderer.shadowMap.type !== type) {
+      this.renderer.shadowMap.type = type;
+      this.scene.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; o.shadow.needsUpdate = true; } });
+    }
+    document.body.classList.toggle('lite', !!this.q.lite);
+    if (!this.q.lite) { this.lite.restore(this.scene); this.renderer.domElement.style.transform = ''; }
+  }
+
+  // Swap the scene everything renders (each level is its own scene).
+  setScene(scene) {
+    this.scene = scene;
+    this.renderPass.scene = this.gtao.scene = this.bokeh.scene = scene;
   }
 
   resize() {
@@ -89,14 +126,15 @@ export class Gfx {
     this.pixelRatio = Math.max(0.5, Math.min(this.q.ratio, window.devicePixelRatio || 1, 2));
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h);
-    this.composer.setPixelRatio(this.pixelRatio);
-    this.composer.setSize(w, h);
+    // lite mode never touches the composer, so keep its render targets tiny
+    this.composer.setPixelRatio(this.q.lite ? 1 : this.pixelRatio);
+    this.composer.setSize(this.q.lite ? 8 : w, this.q.lite ? 8 : h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     const pw = w * this.pixelRatio, ph = h * this.pixelRatio;
     this.fxaa.material.uniforms.resolution.value.set(1 / pw, 1 / ph);
     this.film.uniforms.res.value.set(pw, ph);
-    if (this.gtao) this.gtao.setSize(pw, ph);
+    if (this.gtao && !this.q.lite) this.gtao.setSize(Math.round(pw * 0.6), Math.round(ph * 0.6)); // soft by nature: 60% is plenty, and it was the dearest pass
   }
 
   // Capture the room around a point into scene.environment, so glossy surfaces reflect the actual room
@@ -147,6 +185,22 @@ export class Gfx {
     this.frame++;
     const u = this.film.uniforms;
     u.time.value = t;
+    if (this.preRender) this.preRender(this.q);
+    if (this.q.lite) { this.renderLite(u); return; }
     this.composer.render(dt);
+  }
+  // No post chain: fades, flashes and glitches become a DOM overlay and a CSS nudge.
+  renderLite(u) {
+    this.lite.sync(this.scene);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.scene, this.camera);
+    const o = this.liteOverlay, flash = u.flash.value, fade = u.fade.value;
+    if (o) {
+      const css = fade > 0.004 ? `rgba(0,0,0,${fade.toFixed(3)})` : flash > 0.004 ? `rgba(255,250,242,${flash.toFixed(3)})` : 'transparent';
+      if (css !== this._ov) { this._ov = css; o.style.backgroundColor = css; }
+    }
+    const g = u.glitch.value;
+    const tf = g > 0.08 && this.frame % 2 ? `translate(${((Math.random() - 0.5) * 26 * g).toFixed(1)}px,0)` : '';
+    if (tf !== this._tf) { this._tf = tf; this.renderer.domElement.style.transform = tf; }
   }
 }

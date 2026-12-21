@@ -4,6 +4,10 @@ import * as THREE from 'three';
 
 let ANISO = 8;
 export function setAnisotropy(a) { ANISO = a; }
+let SCALE = 1; // Chromebook mode builds quarter-size textures and skips normal maps (much faster to load)
+export function setTextureScale(k) { SCALE = k; }
+const px = (n) => Math.max(64, Math.round(n * SCALE));
+export const liteTextures = () => SCALE < 1;
 
 // ---------- tileable value noise ----------
 function hash(ix, iy, seed) {
@@ -50,6 +54,7 @@ function hex(c) { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (
 
 // Height field (Float32Array, 0..1, wraps) -> tangent-space normal map canvas.
 export function heightToNormal(h, w, hh, strength = 2) {
+  if (SCALE < 1) { const f = canvas(1), fx = f.getContext('2d'); fx.fillStyle = 'rgb(128,128,255)'; fx.fillRect(0, 0, 1, 1); return f; }
   const c = canvas(w, hh), ctx = c.getContext('2d');
   const img = ctx.createImageData(w, hh), d = img.data;
   for (let y = 0; y < hh; y++) {
@@ -117,6 +122,7 @@ function drawDamask(ctx, x, y, s) {
 }
 
 export function wallpaper({ base = '#cdbf8e', ink = '#a59660', stripe = '#c3b483', size = 1024, seed = 3, motif = 'damask' } = {}) {
+  size = px(size);
   const c = canvas(size), ctx = c.getContext('2d');
   ctx.fillStyle = base; ctx.fillRect(0, 0, size, size);
   // fine stripes
@@ -162,6 +168,7 @@ export function wallpaper({ base = '#cdbf8e', ink = '#a59660', stripe = '#c3b483
 
 // ---------- carpet ----------
 export function carpet({ base = '#6b5a4a', size = 512, seed = 7 } = {}) {
+  size = px(size);
   const [r, g, b] = hex(base);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
@@ -181,6 +188,7 @@ export function carpet({ base = '#6b5a4a', size = 512, seed = 7 } = {}) {
 
 // ---------- hardwood planks ----------
 export function hardwood({ base = '#7a4f2c', size = 1024, planks = 12, seed = 11 } = {}) {
+  size = px(size);
   const [r, g, b] = hex(base);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
@@ -217,6 +225,7 @@ export function hardwood({ base = '#7a4f2c', size = 1024, planks = 12, seed = 11
 
 // ---------- furniture wood grain ----------
 export function woodGrain({ base = '#4a2c18', size = 512, seed = 5, ring = 22 } = {}) {
+  size = px(size);
   const [r, g, b] = hex(base);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
@@ -236,6 +245,7 @@ export function woodGrain({ base = '#4a2c18', size = 512, seed = 5, ring = 22 } 
 
 // ---------- brick ----------
 export function brick({ size = 1024, seed = 13 } = {}) {
+  size = px(size);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
   const hgt = new Float32Array(size * size);
@@ -269,6 +279,7 @@ export function brick({ size = 1024, seed = 13 } = {}) {
 
 // ---------- popcorn ceiling / plaster ----------
 export function plaster({ base = '#d8d2c2', size = 512, seed = 17, bumps = 3.5 } = {}) {
+  size = px(size);
   const [r, g, b] = hex(base);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
@@ -287,6 +298,7 @@ export function plaster({ base = '#d8d2c2', size = 512, seed = 17, bumps = 3.5 }
 
 // ---------- upholstery ----------
 export function fabric({ base = '#5b6b4a', accent = '#6e7d58', size = 512, seed = 23, pattern = true } = {}) {
+  size = px(size);
   const [r, g, b] = hex(base), [ar, ag, ab] = hex(accent);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
@@ -317,6 +329,7 @@ export function fabric({ base = '#5b6b4a', accent = '#6e7d58', size = 512, seed 
 
 // ---------- exterior clapboard siding ----------
 export function siding({ base = '#8f9488', size = 512, seed = 29 } = {}) {
+  size = px(size);
   const [r, g, b] = hex(base);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
@@ -336,6 +349,7 @@ export function siding({ base = '#8f9488', size = 512, seed = 29 } = {}) {
 
 // ---------- grass / ground ----------
 export function ground({ size = 512, seed = 31 } = {}) {
+  size = px(size);
   const c = canvas(size), ctx = c.getContext('2d');
   const img = ctx.createImageData(size, size), d = img.data;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

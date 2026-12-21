@@ -217,6 +217,9 @@ function fireplace({ b, M, scene, colliders, quality }) {
   const mirror = new Reflector(new THREE.PlaneGeometry(1.0, 0.78), { textureWidth: res, textureHeight: Math.round(res * 0.78), color: 0x8a9090, clipBias: 0.003 });
   mirror.position.set(F + 0.02, 1.86, 0); mirror.rotation.y = PI / 2;
   scene.add(mirror);
+  // Chromebook mode shows dark tarnished glass instead of rendering the room twice
+  const mirrorLite = new THREE.Mesh(mirror.geometry, new THREE.MeshBasicMaterial({ color: 0x12100d }));
+  mirrorLite.position.copy(mirror.position); mirrorLite.rotation.copy(mirror.rotation); mirrorLite.visible = false; scene.add(mirrorLite);
   // aged silvering overlay
   const age = canvasMat(256, 200, (c, w, h) => {
     const g = c.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.7);
@@ -230,7 +233,7 @@ function fireplace({ b, M, scene, colliders, quality }) {
   // gilt frame
   const fr = (z0, z1, y0, y1) => b.add(boxMesh(M.brass, F, F + 0.045, y0, y1, z0, z1));
   fr(-0.58, 0.58, 2.25, 2.33); fr(-0.58, 0.58, 1.39, 1.47); fr(-0.58, -0.5, 1.39, 2.33); fr(0.5, 0.58, 1.39, 2.33);
-  return { ember, mirror, logs, lightPos: V(-6.6, 0.3, 0) };
+  return { ember, mirror, mirrorLite, logs, lightPos: V(-6.6, 0.3, 0) };
 }
 
 function floorLamp({ b, M, scene, colliders }) {
@@ -615,8 +618,10 @@ function kitchenDoor({ b, M, scene, colliders }) {
 }
 
 // ------------------------------------------------------------------ foyer
-function frontDoor({ b, M, scene }) {
+function frontDoor({ b, M, scene, colliders }) {
   const zc = 4.0, zi = 3.92;
+  // the wall leaves a 1.8 m opening here (door + sidelights): block all of it
+  colliders.push({ x0: 4.0, x1: 6.0, z0: zi - 0.04, z1: 4.2 });
   const paint = M.doorPaint;
   // frame
   const fr = (x0, x1, y0, y1) => b.add(boxMesh(M.trimF, x0, x1, y0, y1, zi - 0.01, 4.08));

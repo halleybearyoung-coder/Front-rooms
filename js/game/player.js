@@ -23,6 +23,7 @@ export class Player {
     this.extraRoll = 0;
     this.eye = EYE; this.crouch = 0;
     this.fwd = new THREE.Vector3();
+    this.groundAt = null; this.gy = 0; // set by levels whose floor isn't flat
     addEventListener('keydown', (e) => { this.keys[e.code] = true; });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     addEventListener('blur', () => { this.keys = {}; });
@@ -104,7 +105,8 @@ export class Player {
     this.shake = Math.max(0, this.shake - dt * 1.5);
     const eye = EYE - this.crouch * 0.55;
     const c = this.cam;
-    c.position.set(this.pos.x + cos * bx, eye + by + breathe + sh * 0.02, this.pos.z - sin * bx);
+    const gt = this.groundAt ? this.groundAt(this.pos.x, this.pos.z) : 0; this.gy += (gt - this.gy) * Math.min(1, dt * 9);
+    c.position.set(this.pos.x + cos * bx, this.gy + eye + by + breathe + sh * 0.02, this.pos.z - sin * bx);
     c.rotation.set(0, 0, 0);
     c.rotation.order = 'YXZ';
     c.rotation.y = this.yaw + sh * 0.01;

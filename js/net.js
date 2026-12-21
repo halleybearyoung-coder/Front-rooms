@@ -104,10 +104,11 @@ export class Net {
   async leave() {
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
-    if (this.code) {
-      try { await this.f.remove(this.ref(`rooms/${this.code}/players/${this.uid}`)); } catch (e) { /* offline */ }
+    const code = this.code;
+    this.code = null; // first, so the game loop doesn't write this player back while the entry is being removed
+    if (code) {
+      try { await this.f.remove(this.ref(`rooms/${code}/players/${this.uid}`)); } catch (e) { /* offline */ }
     }
-    this.code = null;
   }
 
   async topScores(n = 10) {

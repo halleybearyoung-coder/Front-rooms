@@ -15,51 +15,80 @@ export const FilmShader = {
     tDiffuse: { value: null },
     time: { value: 0 },
     res: { value: new THREE.Vector2(1, 1) },
-    grain: { value: 0.055 },
-    vignette: { value: 0.85 },
-    aberration: { value: 0.0016 },
-    scan: { value: 0.035 },
-    distort: { value: 0.06 },
+    grain: { value: 0.045 },
+    vignette: { value: 0.8 },
+    aberration: { value: 0.0013 },
+    scan: { value: 0.022 },
+    distort: { value: 0.055 },
     glitch: { value: 0 },
     flash: { value: 0 },
+    flashTint: { value: new THREE.Vector3(1.0, 0.98, 0.95) },
     fade: { value: 0 },
-    sat: { value: 0.88 },
+    sat: { value: 0.92 },
     warmth: { value: 0 },
     pulse: { value: 0 },
+    wet: { value: 0 },      // rain on the lens
+    halation: { value: 0.55 },
+    sharpen: { value: 0.32 },
+    tintLo: { value: new THREE.Vector3(-0.004, 0.006, 0.014) },
+    tintHi: { value: new THREE.Vector3(1.06, 1.0, 0.9) },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse; uniform vec2 res;
+    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, wet, halation, sharpen; uniform vec2 res; uniform vec3 tintLo, tintHi, flashTint;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+    float lum(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
+    // Drops on the glass. Returns the refraction offset (xy) and coverage (z). Beads sit and evaporate; runners slide down and drag a trail.
+    vec3 lensDrops(vec2 uv){
+      float asp = res.x/res.y; vec2 p = uv*vec2(asp,1.0); vec3 acc = vec3(0.0);
+      for (int k=0;k<2;k++){
+        float s = k==0 ? 9.0 : 17.0; vec2 g = p*s + float(k)*3.7, id = floor(g); float h = hash(id+float(k)*17.0);
+        float life = fract(time*(0.035+0.05*h) + h*7.0), n = floor(time*(0.035+0.05*h) + h*7.0); vec2 c = vec2(hash(id+n*1.3), hash(id+n*2.1+5.0))*0.56+0.22;
+        float r = (0.10+0.17*hash(id+n+9.0))*smoothstep(0.0,0.05,life)*smoothstep(1.0,0.55,life)*step(hash(id+n*0.7+2.0), 0.6*wet); vec2 d = fract(g)-c; d.y *= 0.86; float l = length(d);
+        d.x += 0.12*d.y*sin(h*40.0); l = length(d); float m = smoothstep(r, r*0.55, l); acc.xy += -d*m*(1.1/s)*3.2; acc.z = max(acc.z, m);
+      }
+      { vec2 g = p*vec2(5.0,1.6); float col = floor(g.x), h = hash(vec2(col,4.0)); float sp = 0.05+0.10*h; float y = fract(uv.y*0.8 + time*sp + h*9.0), n = floor(uv.y*0.8 + time*sp + h*9.0);
+        float on = step(hash(vec2(col,n)), 0.42*wet); float cx = 0.3+0.4*hash(vec2(col,n+3.0)) + 0.07*sin(uv.y*21.0+h*30.0); vec2 d = vec2((fract(g.x)-cx)*0.2*asp*0.72, (y-0.22)*0.62); float r = 0.016+0.012*h;
+        float m = smoothstep(r, r*0.6, length(d*vec2(1.0,0.86)))*on; acc.xy += -d*m*2.4; acc.z = max(acc.z, m);
+        float tr = smoothstep(0.006,0.001,abs(d.x))*smoothstep(0.22,0.26,y)*smoothstep(0.75,0.3,y)*on; acc.x += sign(d.x)*tr*0.004; acc.z = max(acc.z, tr*0.35); }
+      return acc;
+    }
     void main(){
       vec2 cc = vUv - 0.5; float r2 = dot(cc,cc);
       vec2 uv = 0.5 + cc*(1.0 + distort*r2 + pulse*0.04*r2);
+      vec2 frame = uv; vec3 drop = vec3(0.0);
+      if (wet > 0.01) { drop = lensDrops(uv); uv += drop.xy; }
       float row = floor(uv.y*90.0);
       float band = step(1.0 - glitch*0.18, hash(vec2(row, floor(time*24.0))));
       uv.x += (hash(vec2(floor(time*30.0), row)) - 0.5) * 0.07 * glitch * band;
       float tl = fract(time*0.11 + 0.3);
-      float trk = smoothstep(0.035, 0.0, abs(uv.y - tl)) * (0.15 + glitch);
+      float trk = smoothstep(0.035, 0.0, abs(uv.y - tl)) * (0.10 + glitch);
       uv.x += trk * 0.012 * sin(uv.y*500.0 + time*50.0);
       vec2 dir = cc * (aberration + glitch*0.008 + pulse*0.004) * 2.0;
-      vec3 col;
-      col.r = texture2D(tDiffuse, uv + dir).r;
-      col.g = texture2D(tDiffuse, uv).g;
-      col.b = texture2D(tDiffuse, uv - dir).b;
-      col += trk * 0.06;
-      float l = dot(col, vec3(0.299,0.587,0.114));
+      vec2 px = 1.0/res; vec3 col, c0 = texture2D(tDiffuse, uv).rgb;
+      col = vec3(texture2D(tDiffuse, uv + dir).r, c0.g, texture2D(tDiffuse, uv - dir).b);
+      // light unsharp mask puts back the detail the lens and the resolve took
+      vec3 nb = (texture2D(tDiffuse, uv+vec2(px.x,0.)).rgb + texture2D(tDiffuse, uv-vec2(px.x,0.)).rgb + texture2D(tDiffuse, uv+vec2(0.,px.y)).rgb + texture2D(tDiffuse, uv-vec2(0.,px.y)).rgb)*0.25;
+      col += clamp(c0 - nb, -0.08, 0.08) * sharpen * (1.0 - drop.z);
+      // halation: bright areas bleed a warm red ring into the film base
+      if (halation > 0.0) { vec3 hal = vec3(0.0); float j = hash(uv*res)*6.283; for (int i=0;i<8;i++){ float a = j + float(i)*0.7854, rad = i%2==0 ? 0.0075 : 0.017; vec3 s = texture2D(tDiffuse, uv + vec2(cos(a)*res.y/res.x, sin(a))*rad).rgb; hal += max(s - 0.62, 0.0); } col += hal*vec3(0.34,0.10,0.035)*halation*0.42; }
+      col += trk * 0.05;
+      float l = lum(col);
       col = mix(vec3(l), col, sat);
-      // split-tone: teal shadows, warm highlights
-      col += vec3(-0.004, 0.006, 0.014) * (1.0 - smoothstep(0.0, 0.35, l));
-      col *= mix(vec3(1.0), vec3(1.06, 1.0, 0.9), smoothstep(0.3, 1.0, l) * (0.5 + warmth));
+      // split-tone: cool shadows, warm highlights, and a gentle S-curve
+      col += tintLo * (1.0 - smoothstep(0.0, 0.35, l));
+      col *= mix(vec3(1.0), tintHi, smoothstep(0.3, 1.0, l) * (0.5 + warmth));
+      col = mix(col, col*col*(3.0-2.0*col), 0.16);
+      col += drop.z*0.012;
       col *= 1.0 - scan * (0.5 + 0.5*sin(gl_FragCoord.y*3.14159));
       float g = hash(uv*res + fract(time*7.13)*91.7) - 0.5;
       col += g * grain * (1.0 - l*0.5) * (1.0 + glitch*2.0);
-      float v = smoothstep(0.95, 0.25, length(cc)*1.15);
+      float v = smoothstep(0.98, 0.25, length(cc)*1.15);
       col *= mix(1.0, v, vignette);
       col *= 1.0 - pulse*0.35*(1.0 - v);
-      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) col = vec3(0.0);
-      col = mix(col, vec3(1.0, 0.98, 0.95), flash);
+      if (frame.x < 0.0 || frame.x > 1.0 || frame.y < 0.0 || frame.y > 1.0) col = vec3(0.0);
+      col = mix(col, flashTint, flash);
       col = mix(col, vec3(0.0), fade);
       gl_FragColor = vec4(col, 1.0);
     }`,
@@ -98,6 +127,8 @@ export function crtMaterial(contentTexture) {
         c *= v * power * bright * tint;
         // power-off collapse line
         gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
     toneMapped: true,
   });
@@ -205,12 +236,13 @@ export function dustMaterial(sprite) {
 export function beamMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, strength: { value: 0.0 }, color: { value: new THREE.Color(1.0, 0.92, 0.78) } },
-    vertexShader: /* glsl */`varying vec3 vN; varying vec3 vV; varying float vT; varying vec3 vW;
-      void main(){ vT = 1.0 - uv.y; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`,
+    vertexShader: /* glsl */`varying vec3 vN; varying float vT; varying vec3 vW;
+      void main(){ vT = 1.0 - uv.y; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */`${NOISE}
-      uniform float time, strength; uniform vec3 color; varying vec3 vN; varying vec3 vV; varying float vT; varying vec3 vW;
+      uniform float time, strength; uniform vec3 color; varying vec3 vN; varying float vT; varying vec3 vW;
       void main(){
-        float f = pow(abs(dot(normalize(vN), normalize(vV))), 2.0);
+        // per pixel: across the long thin triangles of a cone, an interpolated view direction shows up as bands
+        float f = pow(abs(dot(normalize(vN), normalize(cameraPosition - vW))), 2.0);
         float along = smoothstep(0.0, 0.08, vT) * (1.0 - vT);
         float n = 0.6 + 0.6*fbm3(vW*2.2 + vec3(0.0, time*0.05, 0.0));
         gl_FragColor = vec4(color * f * along * n * strength, 1.0);

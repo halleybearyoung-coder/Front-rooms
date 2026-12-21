@@ -1,4 +1,4 @@
-// THE FRONT ROOMS — boot, menu, game loop, co-op glue and the ending.
+// THE FRONT ROOMS — boot, menu, level switching, game loop, co-op glue and the Level 1 ending.
 import * as THREE from 'three';
 import { Gfx } from './gfx/renderer.js';
 import { buildWorld } from './world/world.js';
@@ -7,7 +7,12 @@ import { Director } from './game/director.js';
 import { UI, escapeHtml } from './game/ui.js';
 import { Audio } from './game/audio.js';
 import { Level1 } from './game/level1.js';
+import { Level2 } from './game/level2.js';
+import { Level3 } from './game/level3.js';
+import { buildLotWorld } from './lot/world.js';
+import { buildMotelWorld } from './motel/world.js';
 import { Avatars, COLORS } from './game/avatars.js';
+import { Hand } from './gfx/hand.js';
 import { Net } from './net.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,14 +25,18 @@ const ui = new UI();
 const audio = new Audio();
 const net = new Net();
 const game = {
-  gfx, ui, audio, net, mode: 'boot', name: '', color: COLORS[0], hints: 0, startTime: 0, players: {}, host: null,
+  gfx, ui, audio, net, mode: 'boot', name: '', color: COLORS[0], hints: 0, startTime: 0, playT: 0, players: {}, host: null, levelNo: 1,
   isHost() { return !net.online || game.host === net.uid; },
-  reprobe() { probe(); },
+  reprobe(only) { if (!gfx.q.lite) stages[game.levelNo].probe(only); },
   onEscape(local) { ending(local); },
 };
 window.game = game;
-let W, player, director, level, avatars;
+// W, level and avatars always belong to the level being played; the other one waits in `stages`
+let W, player, director, level, avatars, hand;
 let probe = () => {};
+const stages = {};
+const LAST = 3, LEVEL_NAMES = { 1: 'the front room', 2: 'the parking lot', 3: 'the motel' }, WORDS = { 1: 'one', 2: 'two', 3: 'three' };
+let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getItem('fr_level') || 1) || 1));
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
@@ -44,10 +53,18 @@ let probe = () => {};
   level = new Level1(game);
   game.level = level;
   avatars = new Avatars(gfx.scene, W.lights.remoteTorches);
-  player.onStep = (surface, run) => audio.step(surface, V(player.pos.x, 0.05, player.pos.z), run);
-  probe = () => gfx.captureProbes(W.M, { living: V(-2, 1.4, 0.3), foyer: V(5, 1.4, 1.5), dining: V(6.5, 1.4, -2.6) }, [W.fx.dust, W.fx.beam, ...W.fx.shafts.map((s) => s.mesh), ...(level.glows || [])]);
-  gfx.onQuality = (q) => W.fx.shafts.forEach((s) => { s.mesh.visible = q.shafts; });
-  gfx.onQuality(gfx.q);
+  hand = new Hand(); hand.attach(gfx.scene); hideHand(W);
+  gfx.preRender = () => W.fx.renderReflection(gfx.renderer, gfx.camera, gfx.pixelRatio);
+  player.onStep = (surface, run) => { audio.step(surface, V(player.pos.x, 0.05, player.pos.z), run); if (level.onStep) level.onStep(surface, run); };
+  const house = W, first = level;
+  stages[1] = {
+    W, level, avatars, scene: gfx.scene, torch: 16, exposure: 1, colliders: W.ctx.colliders,
+    probe: () => gfx.captureProbes(house.M, { living: V(-2, 1.4, 0.3), foyer: V(5, 1.4, 1.5), dining: V(6.5, 1.4, -2.6) }, [house.fx.dust, house.fx.beam, ...house.fx.shafts.map((x) => x.mesh), ...(first.glows || [])]),
+  };
+  // Chromebook mode has no reflections, so it has no use for the probes either
+  probe = () => { if (!gfx.q.lite) stages[game.levelNo].probe(); };
+  gfx.onQuality = (q) => { setQuality(q); W.lights.markShadows(); probe(); };
+  setQuality(gfx.q);
   prog('shaders');
   W.lights.update(0.016, 0);
   probe(); probe();
@@ -56,33 +73,106 @@ let probe = () => {};
   game.mode = 'menu';
   setupMenu();
   $('loading').classList.add('done');
-  setTimeout(() => { $('loading').style.display = 'none'; }, 900);
+  setTimeout(() => { if (game.mode !== 'load') $('loading').style.display = 'none'; }, 900);
   ui.fade(0, 2500);
   ui.vhs('dim');
   loop();
-  if (DEBUG) window.dbg = { level, W, player, director, gfx, audio };
+  if (DEBUG) (await import('./debug.js')).installDebug({ director, player, gfx, ui, game, stages, start: startGame, get: () => ({ level, W }) });
 })().catch((e) => { console.error(e); $('load-text').textContent = 'ERROR: ' + e.message; });
 
+// ------------------------------------------------------------------ switching levels
+// Each level is its own scene, built the first time somebody goes there.
+async function enterLevel(no) {
+  if (no === game.levelNo && stages[no]) { applyStage(no); return; }
+  if (!stages[no]) {
+    game.mode = 'load';
+    const el = $('loading'), steps = no === 3 ? 14 : 10; let n = 0;
+    el.style.display = ''; el.classList.remove('done'); $('load-fill').style.width = '4%'; $('load-text').textContent = 'THE DOOR OPENS…';
+    await new Promise((r) => setTimeout(r, 60));
+    const prog = (label) => { n++; $('load-fill').style.width = `${Math.min(100, (n / steps) * 100)}%`; $('load-text').textContent = `${label.toUpperCase()}…`; };
+    const old = gfx.scene, w = no === 3 ? await buildMotelWorld(gfx, game.W.M, stages[2] && stages[2].W.M, prog) : await buildLotWorld(gfx, game.W.M, prog);
+    prog(no === 3 ? 'housekeeping' : 'watchers'); await new Promise((r) => setTimeout(r, 0));
+    stages[no] = { W: w, level: new (no === 3 ? Level3 : Level2)(game, w), avatars: new Avatars(w.scene, w.lights.remoteTorches), scene: w.scene, torch: w.lights.torchPower, exposure: no === 3 ? 1.15 : 1.3, colliders: w.ctx.colliders, probe: w.probe };
+    // the last level won't be needed again: give its shadow maps back
+    old.traverse((o) => { if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
+  }
+  avatars.clear();
+  applyStage(no);
+}
+const hideHand = (w) => { for (const o of [hand.root, hand.glow]) if (!w.fx.hideInReflection.includes(o)) w.fx.hideInReflection.push(o); };
+function setQuality(q) {
+  W.setQuality(q);
+  for (const l of W.lights.remoteTorches) l.visible = net.online && !q.lite; // other players' torches cost as much as real ones, so only light them in co-op
+}
+function applyStage(no) {
+  const st = stages[no]; game.levelNo = no;
+  ({ W, level, avatars } = st); game.level = level;
+  gfx.setScene(st.scene); gfx.bloom.strength = 0.55; gfx.renderer.toneMappingExposure = st.exposure;
+  player.colliders = st.colliders; player.vel.set(0, 0, 0);
+  if (level.surface) player.surface = () => level.surface(); else if (no === 2) player.surface = () => 'wet'; else delete player.surface;
+  player.groundAt = level.groundAt || null; player.gy = 0; $('noise').classList.add('off');
+  hand.attach(st.scene); hideHand(W);
+  setQuality(gfx.q);
+  document.querySelector('#objective .label').textContent = level.label;
+  $('keys').textContent = keysText();
+}
+async function warmUp() { // compile and draw once behind the loading screen
+  $('load-text').textContent = 'SHADERS…'; await new Promise((r) => setTimeout(r, 30));
+  gfx.camera.position.set(0, 1.6, game.levelNo === 3 ? 6.4 : 3.3); gfx.camera.lookAt(0, 1.4, game.levelNo === 3 ? -9 : 9);
+  W.lights.update(0.016, 0, gfx.camera); W.lights.markShadows();
+  // compile everything at once (drivers do this in parallel) instead of one shader at a time on first sight
+  if (gfx.q.lite) gfx.lite.sync(gfx.scene); else { if (!gfx.pmrem) gfx.pmrem = new THREE.PMREMGenerator(gfx.renderer); if (!gfx.blackEnv) gfx.blackEnv = gfx.pmrem.fromScene(new THREE.Scene()); if (!gfx.scene.environment) gfx.scene.environment = gfx.blackEnv.texture; }
+  { const rt = gfx.renderer.getRenderTarget(); gfx.renderer.setRenderTarget(gfx.composer.renderTarget2); await gfx.renderer.compileAsync(gfx.scene, gfx.camera).catch(() => {}); gfx.renderer.setRenderTarget(rt); }
+  $('load-text').textContent = 'LIGHTS…'; await new Promise((r) => setTimeout(r, 20)); probe(); if (game.levelNo === 2) probe(); gfx.camera.updateMatrixWorld();
+  gfx.render(0.016, 0);
+  $('load-fill').style.width = '100%'; $('loading').classList.add('done');
+  setTimeout(() => { $('loading').style.display = 'none'; }, 900);
+}
+
 // ------------------------------------------------------------------ menu
+function choose(no) {
+  pick = no; localStorage.setItem('fr_level', no);
+  for (const n of [1, 2, 3]) $(`lvl${n}`).classList.toggle('sel', n === no);
+  $('tagline').innerHTML = `level ${WORDS[no]} · <i>${LEVEL_NAMES[no]}</i>`;
+  $('foot').textContent = ['headphones recommended · nothing is chasing you yet', 'headphones recommended · do not stare at them', 'headphones essential · do not make a sound'][no - 1];
+  loadBoard();
+}
+// Chromebook mode shrinks the textures as well, and those are painted at boot, so switching reloads the page
+function toggleLite() {
+  const on = !gfx.q.lite;
+  if (on) localStorage.setItem('fr_quality_prev', gfx.qualityName);
+  localStorage.setItem('fr_quality', on ? 'xlow' : localStorage.getItem('fr_quality_prev') || 'high');
+  location.reload();
+}
 function setupMenu() {
   $('menu').classList.remove('hidden');
   const nm = $('name');
   nm.value = localStorage.getItem('fr_name') || '';
+  nm.oninput = () => localStorage.setItem('fr_name', nm.value.trim().slice(0, 14));
+  for (const n of [1, 2, 3]) $(`lvl${n}`).onclick = () => choose(n);
+  choose(pick);
+  $('btn-lite').classList.toggle('on', !!gfx.q.lite);
+  $('btn-lite').querySelector('b').textContent = gfx.q.lite ? 'ON' : 'OFF';
+  $('btn-lite').onclick = toggleLite;
   for (const [q, v, s] of [['quality', 'volume', 'sens'], ['quality2', 'volume2', 'sens2']]) {
     $(q).value = gfx.qualityName; $(v).value = audio.vol; $(s).value = player.sens;
-    $(q).onchange = (e) => { gfx.setQuality(e.target.value); $('quality').value = $('quality2').value = e.target.value; };
+    $(q).onchange = (e) => {
+      const to = e.target.value;
+      if (q === 'quality' && (to === 'xlow') !== gfx.texLite) { if (to === 'xlow') toggleLite(); else { localStorage.setItem('fr_quality', to); location.reload(); } return; }
+      gfx.setQuality(to); $('quality').value = $('quality2').value = to;
+    };
     $(v).oninput = (e) => { audio.setVolume(+e.target.value); $('volume').value = $('volume2').value = e.target.value; };
     $(s).oninput = (e) => { player.sens = +e.target.value; localStorage.setItem('fr_sens', e.target.value); $('sens').value = $('sens2').value = e.target.value; };
   }
   const getName = () => { const v = nm.value.trim().slice(0, 14) || `Guest${Math.floor(Math.random() * 900 + 100)}`; localStorage.setItem('fr_name', v); return v; };
-  $('btn-solo').onclick = () => { game.name = getName(); startGame(Math.floor(Math.random() * 1e9), true); };
+  $('btn-solo').onclick = () => { game.name = getName(); startGame(Math.floor(Math.random() * 1e9), true, pick); };
   $('btn-host').onclick = async () => {
     if (!net.ready) return;
     game.name = getName();
     try {
       $('btn-host').disabled = true;
       const seed = Math.floor(Math.random() * 1e9);
-      const { code } = await net.createRoom({ name: game.name, level: 1, seed, color: COLORS[0] });
+      const { code } = await net.createRoom({ name: game.name, level: pick, seed, color: COLORS[0] });
       game.color = COLORS[0];
       await net.updateMeta({ started: false });
       openLobby(code, true);
@@ -95,6 +185,10 @@ function setupMenu() {
   $('btn-resume').onclick = () => { $('pause').classList.add('hidden'); lock(); };
   $('btn-quit').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-again').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
+  $('btn-next').onclick = () => {
+    const to = Math.min(LAST, game.levelNo + 1); if (net.online) { net.updateMeta({ level: to, startedAt: Date.now() }); return; }
+    startGame(Math.floor(Math.random() * 1e9), true, to);
+  };
   $('gate').onclick = () => { $('gate').classList.add('hidden'); lock(); };
   net.init().then(() => {
     $('net-status').textContent = 'online'; $('net-status').classList.add('ok');
@@ -105,8 +199,13 @@ function setupMenu() {
 }
 
 async function loadBoard() {
+  const no = pick;
+  $('board-level').textContent = `LEVEL ${no}`;
+  if (!net.ready) return;
   try {
-    const top = await net.topScores(8);
+    // one board in the database; runs of the later levels are tagged l2-… and l3-…
+    const top = (await net.topScores(120)).filter((x) => +((/^l(\d)-/.exec(x.mode || '') || [0, 1])[1]) === no).slice(0, 8);
+    if (no !== pick) return;
     $('board').innerHTML = top.length ? top.map((s) => `<li><span>${escapeHtml(s.names)}</span><span>${fmt(s.time)}</span></li>`).join('') : '<li><span>nobody has got out yet</span></li>';
   } catch (e) { $('board').innerHTML = '<li><span>—</span></li>'; }
 }
@@ -137,13 +236,19 @@ function openLobby(code, isHost, meta) {
   net.listen({
     meta: (m) => {
       game.host = m.host; game.seed = m.seed;
-      if (m.started && !started) { started = true; $('lobby').classList.add('hidden'); startGame(m.seed, true); }
+      const no = Math.max(1, Math.min(LAST, m.level || 1));
+      $('lobby-level').textContent = `LEVEL ${no} · ${LEVEL_NAMES[no].toUpperCase()}`;
+      if (m.started && !started) { started = true; $('lobby').classList.add('hidden'); startGame(m.seed, true, no); }
+      else if (started && no > game.levelNo && game.mode !== 'load') startGame(m.seed, true, no); // the host moved everyone on
     },
-    state: (s) => { if (game.mode === 'play' || game.mode === 'end') level.applyRemote(s); else game.pendingState = s; },
+    state: (s) => { game.shared = s; if (game.mode === 'play') level.applyRemote(s); },
     players: (p) => {
       game.players = p;
       $('lobby-players').innerHTML = Object.entries(p).map(([uid, x]) => `<li style="color:${x.color}">${escapeHtml(x.name)}${uid === net.uid ? ' (you)' : ''}${uid === game.host ? ' ★' : ''}</li>`).join('');
-      avatars.sync(p, net.uid);
+      const here = Object.fromEntries(Object.entries(p).filter(([, x]) => (x.lvl || 1) === game.levelNo));
+      avatars.sync(here, net.uid);
+      if (level.watchers) level.watchers.applyPlayers(p, net.uid);
+      if (level.applyPlayers) level.applyPlayers(p, net.uid);
       ui.playersList(Object.entries(p).map(([uid, x]) => ({ name: x.name, color: x.color, me: uid === net.uid })));
     },
     chat: (m) => ui.chatLine(m.name, m.text, m.sys),
@@ -152,25 +257,32 @@ function openLobby(code, isHost, meta) {
 }
 
 // ------------------------------------------------------------------ start
-async function startGame(seed, intro) {
+async function startGame(seed, intro, no = 1) {
   audio.init();
-  audio.ambience();
-  audio.fire(V(-6.6, 0.4, 0));
-  audio.staticLoop(W.P.tv.pos);
-  $('menu').classList.add('hidden');
-  game.mode = 'play';
+  for (const id of ['menu', 'end', 'pause', 'gate']) $(id).classList.add('hidden');
+  lock(); // must happen inside the click
+  const fresh = no !== game.levelNo;
+  if (fresh) await enterLevel(no); else applyStage(no);
+  game.ending = false; game.hints = 0; game.playT = 0;
+  if (no > 1) audio.leaveHouse(); if (no !== 2) audio.leaveLot(); if (no !== 3) audio.leaveMotel();
+  if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P);
+  else { audio.ambience(); audio.fire(V(-6.6, 0.4, 0)); audio.staticLoop(W.P.tv.pos); }
   level.setup(seed);
-  level.P.closet.slots[3].visible = false;
-  level.setClockHands(3, 33);
-  level.music.wheels.forEach((w) => { w.userData.target = w.rotation.x = Math.PI / 10; });
-  if (game.pendingState) { level.applyRemote(game.pendingState); game.pendingState = null; }
-  lock();
-  ui.fade(0, 400);
+  if (no === 1) {
+    level.P.closet.slots[3].visible = false;
+    level.setClockHands(3, 33);
+    level.music.wheels.forEach((w) => { w.userData.target = w.rotation.x = Math.PI / 10; });
+  }
+  if (net.online) net.sendPlayer({ lvl: no });
+  if (fresh) { await warmUp(); }
+  game.mode = 'play';
+  if (game.shared) { level.applyRemote(game.shared); if (level.catchUp) level.catchUp(); }
+  ui.fade(0, 400); gfx.film.uniforms.fade.value = 0;
   if (intro && !params.has('skipintro')) await level.intro();
-  else { player.pos.set(-2.2, 0, 0.5); player.setView(0, -0.1); player.enabled = true; ui.hud(true); ui.vhs('dim'); }
+  else { if (level.startPose) level.startPose(); else { player.pos.set(-2.2, 0, 0.5); player.setView(0, -0.1); } player.enabled = true; ui.hud(true); ui.vhs('dim'); }
   level.running = true;
-  game.startTime = performance.now();
-  if (net.online) net.sendChat(game.name, `${game.name} woke up on the couch.`, true);
+  game.startTime = performance.now(); game.playT = 0;
+  if (net.online) net.sendChat(game.name, `${game.name} ${['woke up on the couch', 'is in the parking lot', 'has checked in'][no - 1]}.`, true);
 }
 
 function lock() {
@@ -180,13 +292,13 @@ function lock() {
 }
 // Pointer lock can be refused (embedded browser panes, iframes, Chrome's cooldown right after ESC).
 // Then the mouse is free: hold the left button and drag to look, a quick click interacts, arrows turn.
-const FREE_KEYS = 'DRAG mouse or \u2190 \u2192 to look \u00b7 WASD move \u00b7 SHIFT run \u00b7 C crouch \u00b7 CLICK or E interact \u00b7 F torch \u00b7 H hint \u00b7 T chat \u00b7 ESC pause';
+const keysText = () => `${game.freeLook ? 'DRAG mouse' : 'MOUSE'} or \u2190 \u2192 look \u00b7 WASD move \u00b7 SHIFT run \u00b7 C crouch \u00b7 ${game.freeLook ? 'CLICK or ' : ''}E interact \u00b7 F torch \u00b7 ${game.levelNo === 2 ? 'R key fob \u00b7 ' : ''}H hint \u00b7 T chat \u00b7 ESC pause`;
 function lockFailed() {
   $('gate').classList.add('hidden');
   if (game.freeLook) return;
   game.freeLook = true; game.tellFreeLook = true;
   document.body.classList.add('freelook');
-  $('keys').textContent = FREE_KEYS;
+  $('keys').textContent = keysText();
   document.querySelector('#inspect .help').textContent = 'drag the mouse to turn it \u00b7 E to keep';
 }
 document.addEventListener('pointerlockerror', lockFailed);
@@ -244,6 +356,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyF' && level.hasTorch) { player.torch.on = !player.torch.on; audio.click(); }
   else if (e.code === 'KeyH' && !level.inspecting) { level.hint(); game.hints++; }
   else if (e.code === 'KeyT' && net.online) { e.preventDefault(); openChat(); }
+  else if (level.key && !level.inspecting && !level.focus) level.key(e.code);
 });
 function openChat() { game.chatOpen = true; player.enabled = false; const c = $('chatinput'); c.classList.remove('hidden'); c.value = ''; setTimeout(() => c.focus(), 0); }
 function closeChat() { game.chatOpen = false; player.enabled = !director.active && !level.focus && !level.inspecting; const c = $('chatinput'); c.blur(); c.classList.add('hidden'); }
@@ -252,10 +365,29 @@ function closeChat() { game.chatOpen = false; player.enabled = !director.active 
 async function ending(local) {
   if (game.mode === 'end' || game.ending) return;
   game.ending = true;
-  const elapsed = (performance.now() - game.startTime) / 1000;
-  const P = W.P, L = W.lights;
+  const no = game.levelNo, elapsed = net.online ? (performance.now() - game.startTime) / 1000 : game.playT;
   level.running = false;
   if (level.focus) level.leaveFocusSilently();
+  // a cutscene (or a death) may still be playing for this player: let it finish first
+  while (director.active) { if (director.skippable) director.skip(); await new Promise((r) => setTimeout(r, 60)); }
+  if (level.ending) await level.ending(); else await houseEnding();
+  game.mode = 'end';
+  document.exitPointerLock && document.exitPointerLock();
+  const names = net.online ? Object.values(game.players).map((p) => p.name).join(', ') : game.name;
+  $('end-title').textContent = ['YOU GOT OUT', 'YOU DROVE OUT', 'YOU CHECKED OUT'][no - 1];
+  $('end-sub').textContent = `level ${no} complete`;
+  $('end-tease').textContent = ['…didn\'t you?', 'the back seat is not empty.', 'your room will be kept for you.'][no - 1];
+  $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}${no > 1 ? `<br>DEATHS ${level.deaths}` : ''}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>`;
+  $('btn-next').textContent = `CONTINUE → LEVEL ${no + 1}`; $('end-wait').textContent = `Waiting for the host to go on to level ${no + 1}…`;
+  $('btn-next').classList.toggle('hidden', no >= LAST || !game.isHost());
+  $('end-wait').classList.toggle('hidden', no >= LAST || game.isHost());
+  $('end').classList.remove('hidden');
+  ui.hud(false);
+  if (local && net.ready && elapsed > 15 && !DEBUG) net.submitScore({ names, time: elapsed, mode: `${no > 1 ? `l${no}-` : ''}${net.online ? 'coop' : 'solo'}` }).catch(() => {});
+}
+
+async function houseEnding() {
+  const P = W.P, L = W.lights;
   const white = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.6, 8), fog: false }));
   white.position.set(5.0, 1.5, 4.6); white.rotation.y = Math.PI; gfx.scene.add(white);
   await director.play(async (d) => {
@@ -300,26 +432,32 @@ async function ending(local) {
     await d.fade(1, 1.5);
     ui.titlecard(null);
   }, { skippable: true });
-  game.mode = 'end';
-  document.exitPointerLock && document.exitPointerLock();
-  const names = net.online ? Object.values(game.players).map((p) => p.name).join(', ') : game.name;
-  $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>`;
-  $('end').classList.remove('hidden');
-  ui.hud(false);
-  if (local && net.ready && elapsed > 15) net.submitScore({ names, time: elapsed, mode: net.online ? 'coop' : 'solo' }).catch(() => {});
 }
 
 // ------------------------------------------------------------------ loop
 const clock = new THREE.Clock();
 let t = 0, sendT = 0, shadowT = 0;
+let slow = 0, told = false;
 function loop() {
   requestAnimationFrame(loop);
-  frame(Math.min(clock.getDelta(), 0.05));
+  const real = clock.getDelta();
+  if (window.__hold) return; // debug: only __advance moves time
+  // struggling? say so once
+  if (!told && !gfx.q.lite && game.mode === 'play' && player.enabled && document.hasFocus()) {
+    slow = real > 0.045 && real < 0.5 ? slow + real : Math.max(0, slow - real * 2);
+    if (slow > 8) { told = true; ui.toast('Running slowly? Press ESC and set GRAPHICS to XLOW (Chromebook mode).', 9000); }
+  }
+  frame(Math.min(real, 0.05));
 }
 // debug: advance the game by N seconds at a fixed step (the preview pane throttles rAF)
-window.__advance = async (secs, step = 1 / 30) => { for (let i = 0; i < secs / step; i++) { frame(step); await new Promise((r) => setTimeout(r, 0)); } return 'ok'; };
+window.__advance = async (secs, step = 1 / 30) => { for (let i = 0; i < secs / step; i++) { frame(step); await tick(); } return 'ok'; };
+const chan = new MessageChannel(), waiting = []; chan.port1.onmessage = () => waiting.shift()();
+const tick = () => new Promise((r) => { waiting.push(r); chan.port2.postMessage(0); }); // unlike setTimeout, not slowed down in a background tab
 function frame(dt) {
-  t += dt;
+  if (game.mode === 'load') return; // the next level is still being built
+  // alone, a paused game really is paused: nothing walks up to you while you're in the menu
+  if (!net.online && game.mode === 'play' && (!$('pause').classList.contains('hidden') || (!$('gate').classList.contains('hidden') && !director.active))) dt = 0;
+  t += dt; game.playT += dt;
   const T = player.torch;
   if (game.mode === 'menu' || game.mode === 'lobby') {
     // slow cinematic drift through the living room behind the menu
@@ -341,19 +479,21 @@ function frame(dt) {
     if (avatars.update(dt) && (shadowT += dt) > 0.15) { shadowT = 0; W.lights.markShadows(); }
     if (net.online && game.mode === 'play' && (sendT += dt) > 0.1) {
       sendT = 0;
-      net.sendPlayer({ x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(2), pitch: +player.pitch.toFixed(2), flash: T.on && level.hasTorch });
+      net.sendPlayer({ x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(2), pitch: +player.pitch.toFixed(2), flash: T.on && level.hasTorch, lvl: game.levelNo, ...(level.watchers ? level.watchers.broadcast() : {}), ...(level.netFields ? level.netFields() : {}) });
     }
     // VHS clock
-    const secs = 3 * 3600 + 33 * 60 + Math.floor(t);
+    const secs = 3 * 3600 + 33 * 60 + (game.levelNo > 1 ? Math.floor(t) % 60 : Math.floor(t)); // after the house it is always 3:33
     if (secs !== game._vt) { game._vt = secs; ui.vhsText(null, `${String(Math.floor(secs / 3600) % 12 || 12).padStart(2, '0')}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')} AM`); }
-    audio.setLoopGain('static', 0.02 + W.P.tv.smat.uniforms.staticAmt.value * 0.1);
+    if (game.levelNo === 1) audio.setLoopGain('static', 0.02 + W.P.tv.smat.uniforms.staticAmt.value * 0.1);
   }
   // torch light follows the hand
   const torchOn = T.on && level && level.hasTorch && !director.active;
   const tl = W.lights.torch;
-  tl.intensity += ((torchOn ? 16 : 0) - tl.intensity) * Math.min(1, dt * 20);
+  tl.intensity += ((torchOn ? stages[game.levelNo].torch * (level.torchK ?? 1) : 0) - tl.intensity) * Math.min(1, dt * 14);
   tl.position.copy(T.pos); tl.target.position.copy(T.pos).add(T.dir);
-  W.lights.update(dt, t);
+  hand.update(dt, gfx.camera, player, torchOn, game.mode === 'play' && level.hasTorch && T.on && player.enabled && !director.active && !level.focus && !level.inspecting && !director.handback);
+  gfx.film.uniforms.wet.value += ((level.wetLens || 0) - gfx.film.uniforms.wet.value) * Math.min(1, dt * 1.5);
+  W.lights.update(dt, t, gfx.camera);
   W.fx.update(dt, t, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir });
   if (audio.ok) audio.listener(gfx.camera, new THREE.Vector3(0, 0, -1).applyQuaternion(gfx.camera.quaternion));
   gfx.render(dt, t);
