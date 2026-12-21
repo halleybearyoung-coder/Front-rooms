@@ -204,6 +204,7 @@ export class Level3 extends LevelBase {
 
   // ===================================================================== being caught
   async die() {
+    if (this.g.cheat.god) return;
     if (this.dying) return; this.dying = true; this.deaths++; const g = this.g, A = g.audio, D = g.director, ply = g.player, ai = this.ai, film = g.gfx.film.uniforms, M = ai.model; if (this.focus) { this.leaveFocus(); this.leaveFocusSilently(); }
     const back = { state: ai.state }; await D.play(async (d) => {
       const gy = groundAt(ply.pos.x, ply.pos.z), eye = V(ply.pos.x, gy + 1.58, ply.pos.z), yaw = Math.atan2(ai.pos.x - eye.x, ai.pos.z - eye.z), dir = V(Math.sin(yaw), 0, Math.cos(yaw)), key = this.L.key, hd = V(0, 0, 0); ai.state = 'cut'; ai.cutHunt = 1; ai.rot = yaw + PI; const put = (k) => ai.pos.set(eye.x + dir.x * k, 0, eye.z + dir.z * k); put(2.5); d.fov = 70; g.ui.vhs('on');

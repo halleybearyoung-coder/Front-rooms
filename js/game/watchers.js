@@ -62,6 +62,7 @@ export class Watchers {
   }
 
   update(dt, t, live) {
+    const frozen = this.g.frozen, god = this.g.cheat.god; if (frozen) live = false;
     const g = this.g, p = g.player.pos, cam = g.gfx.camera; cam.updateMatrixWorld(); this.inv.copy(cam.quaternion).invert();
     const canLook = live && g.player.enabled && !this.lv.focus; let worst = 0;
     for (const w of this.list) {
@@ -69,7 +70,7 @@ export class Watchers {
       if (w.remote && w.state === 'still') { w.state = 'remote'; w.t = 0; }
       if (w.state === 'still') {
         w.wake = Math.max(0, w.wake - dt * 2); w.dis = Math.max(0, w.dis - dt * 0.8);
-        if (!s.on) this.face(w); // never while you could see it happen
+        if (!s.on && !frozen) this.face(w); // never while you could see it happen
         const staring = canLook && s.centred && s.clear && s.dist < SEE && w.dis < 0.4 && w.cool <= 0;
         w.stare = staring ? w.stare + dt : Math.max(0, w.stare - dt * 1.4);
         if (canLook && s.clear && s.dist < SEE && !w.seen && s.centred) { w.seen = true; this.lv.onSeen(w); }
@@ -87,11 +88,11 @@ export class Watchers {
         for (const l of this.L.lamps) if (l.level > 0.55) { const ex = w.pos.x - l.x, ez = w.pos.z - l.z, e = Math.hypot(ex, ez), R = POOL + 0.35; if (e < R) { const k = R / Math.max(e, 1e-3); w.pos.x = l.x + ex * k; w.pos.z = l.z + ez * k; } }
         if (lamp && Math.hypot(w.pos.x - lamp.x, w.pos.z - lamp.z) < POOL + 0.7) { if (w.state === 'chase') { w.state = 'held'; w.hold = 0; this.lv.onHeld(w); } w.hold += dt; if (w.hold > 3.4) { w.state = 'gone'; w.t = 0; this.lv.onGaveUp(w); } }
         else if (w.state === 'held') w.state = 'chase';
-        if (!lamp && Math.hypot(p.x - w.pos.x, p.z - w.pos.z) < KILL) { this.lv.die(w); return; }
+        if (!lamp && Math.hypot(p.x - w.pos.x, p.z - w.pos.z) < KILL && !god) { this.lv.die(w); return; }
       } else if (w.state === 'gone') {
         w.dis = Math.min(1, w.t / 0.9); w.wake = Math.max(0, w.wake - dt * 1.5);
         if (w.t > 3.5) { w.pos.copy(w.home); if (!this.look(w, cam).on || w.t > 12) { w.state = 'still'; w.stare = 0; w.cool = 5; this.face(w); } }
-      } else if (w.state === 'remote') {
+      } else if (w.state === 'remote' && !frozen) {
         if (w.remote) { const r = w.remote; w.rot = Math.atan2(r.x - w.pos.x, r.z - w.pos.z) || w.rot; w.pos.lerp(this.v.set(r.x, 0, r.z), 1 - Math.exp(-dt * 9)); w.wake = Math.min(1, w.wake + dt * 2); } else { w.state = 'gone'; w.t = 0; }
       }
       this.draw(w, t);

@@ -129,6 +129,7 @@ export class Level4 extends LevelBase {
 
   // ===================================================================== being touched
   async die(who) {
+    if (this.g.cheat.god) return;
     if (this.dying) return; this.dying = true; this.deaths++; const g = this.g, A = g.audio, D = g.director, ply = g.player, film = g.gfx.film.uniforms, key = this.L.key, m = who.m; if (this.focus) { if (this.focus.kind === 'claw') this.claw.st = 'idle'; this.leaveFocus(); this.leaveFocusSilently(); } A.clawMotor(false);
     await D.play(async (d) => {
       const eye = V(ply.pos.x, 1.6, ply.pos.z), a0 = ply.yaw, a1 = Math.atan2(-(who.pos.x - eye.x), -(who.pos.z - eye.z)), dir = V(-Math.sin(a1), 0, -Math.cos(a1)), hd = V(0, 0, 0), put = (k) => { who.pos.set(eye.x + dir.x * k, 0, eye.z + dir.z * k); who.rot = Math.atan2(-dir.x, -dir.z); who.home = false; this.ai.draw(who); return m.face(hd); }; d.fov = 72; g.ui.vhs('on'); m.set('reach2'); m.head.rotation.set(0, 0, 0); put(0.95);

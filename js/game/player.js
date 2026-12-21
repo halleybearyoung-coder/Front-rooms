@@ -23,6 +23,7 @@ export class Player {
     this.extraRoll = 0;
     this.eye = EYE; this.crouch = 0;
     this.fwd = new THREE.Vector3();
+    this.noclip = false; this.speedK = 1; this.lift = 0; // dev panel
     this.groundAt = null; this.gy = 0; // set by levels whose floor isn't flat
     addEventListener('keydown', (e) => { this.keys[e.code] = true; });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -38,6 +39,7 @@ export class Player {
   setView(yaw, pitch) { this.yaw = this.tYaw = yaw; this.pitch = this.tPitch = pitch; }
 
   collide(p) {
+    if (this.noclip) return;
     for (let it = 0; it < 3; it++) {
       for (const b of this.colliders) {
         if (b.off) continue;
@@ -78,9 +80,10 @@ export class Player {
       if (turn) this.tYaw += turn * 1.75 * dt;
     }
     const run = this.enabled && (k.ShiftLeft || k.ShiftRight);
-    const crouch = this.enabled && (k.ControlLeft || k.KeyC);
+    const crouch = this.enabled && !this.noclip && (k.ControlLeft || k.KeyC);
+    if (this.noclip) { if (this.enabled) this.lift = Math.max(-1.2, Math.min(20, this.lift + ((k.Space ? 1 : 0) - (k.KeyC || k.ControlLeft ? 1 : 0)) * 3 * this.speedK * dt)); } else if (this.lift) { this.lift *= Math.max(0, 1 - dt * 8); if (Math.abs(this.lift) < 0.005) this.lift = 0; }
     this.crouch += ((crouch ? 1 : 0) - this.crouch) * Math.min(1, dt * 8);
-    const speed = (run ? 3.3 : 1.85) * (1 - this.crouch * 0.5);
+    const speed = (run ? 3.3 : 1.85) * (1 - this.crouch * 0.5) * this.speedK;
     const len = Math.hypot(mx, mz) || 1;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const wx = (mx * cos + mz * sin) / len, wz = (-mx * sin + mz * cos) / len;
@@ -106,7 +109,7 @@ export class Player {
     const eye = EYE - this.crouch * 0.55;
     const c = this.cam;
     const gt = this.groundAt ? this.groundAt(this.pos.x, this.pos.z) : 0; this.gy += (gt - this.gy) * Math.min(1, dt * 9);
-    c.position.set(this.pos.x + cos * bx, this.gy + eye + by + breathe + sh * 0.02, this.pos.z - sin * bx);
+    c.position.set(this.pos.x + cos * bx, this.gy + this.lift + eye + by + breathe + sh * 0.02, this.pos.z - sin * bx);
     c.rotation.set(0, 0, 0);
     c.rotation.order = 'YXZ';
     c.rotation.y = this.yaw + sh * 0.01;

@@ -57,6 +57,7 @@ export class Dummies {
   targets() { const out = [], me = this.g.player.pos, add = (x, z) => { if (zoneAt(x, z) === 'off') out.push([3.4, OFFICE.doorZ]); else out.push([x, z]); }; if (!this.lv.dying) add(me.x, me.z); if (this.g.net.online) for (const [u, q] of Object.entries(this.g.players)) if (u !== this.g.net.uid && q && q.lvl === 4 && !q.dead) add(q.x || 0, q.z || 0); return out; }
 
   update(dt, t, live) {
+    if (this.g.frozen) live = false;
     const g = this.g, cam = g.gfx.camera, me = g.player.pos, A = g.audio, stage = this.stage; this.hold = Math.max(0, this.hold - dt); this.free = Math.max(0, this.free - dt); cam.updateMatrixWorld(); const walls = this.walls.filter((w) => !w.ref.off); let near = 99, behind = 0;
     if ((this.floodT -= dt) <= 0) { this.floodT = 0.25; this.flood(this.targets()); }
     const awake = this.list.filter((d) => d.from <= stage), rank = awake.map((d) => [d, Math.hypot(d.pos.x - me.x, d.pos.z - me.z)]).sort((a, b) => a[1] - b[1]).slice(0, stage < 3 ? 2 : 4).map((x) => x[0]);
@@ -83,7 +84,7 @@ export class Dummies {
   turn(d, me, dt, a = null) { const w = Math.hypot(me.x - d.pos.x, me.z - d.pos.z) < 5 || a === null ? Math.atan2(me.x - d.pos.x, me.z - d.pos.z) : a, e = Math.atan2(Math.sin(w - d.rot), Math.cos(w - d.rot)); d.rot += e * Math.min(1, dt * 9); if (a === null) { d.m.lookAt(me.x, me.z, 0.9); this.draw(d); } }
   // you can push past one, as long as you keep your eyes on it
   shove(d, me, dist) { const dx = d.pos.x - me.x, dz = d.pos.z - me.z, l = dist || 1, x = me.x + (dx / l) * 0.56, z = me.z + (dz / l) * 0.56; if (!this.open(x, z)) return; if (Math.hypot(x - d.pos.x, z - d.pos.z) > 0.012 && (d.scrape = (d.scrape || 0) + 1) % 14 === 0) this.g.audio.scrape(d.pos); d.pos.set(x, 0, z); d.home = false; this.draw(d); }
-  contact(d, dist, seen, dt, active) { if (active && !seen && !(d.lag > 0) && dist < TOUCH && this.free <= 0 && zoneAt(this.g.player.pos.x, this.g.player.pos.z) !== 'off') { d.touch += dt; if (d.touch > (this.lv.focus ? 0.9 : 0.5)) this.lv.die(d); } else d.touch = Math.max(0, d.touch - dt * 2); }
+  contact(d, dist, seen, dt, active) { if (active && !this.g.cheat.god && !seen && !(d.lag > 0) && dist < TOUCH && this.free <= 0 && zoneAt(this.g.player.pos.x, this.g.player.pos.z) !== 'off') { d.touch += dt; if (d.touch > (this.lv.focus ? 0.9 : 0.5)) this.lv.die(d); } else d.touch = Math.max(0, d.touch - dt * 2); }
 
   // ------------------------------------------------------------ co-op
   broadcast() { const o = { sv: this.list.map((d) => (d.mine && !this.lv.dying ? 1 : 0)).join(''), dead: this.lv.dying ? 1 : null }; if (this.sim) o.dm = this.list.map((d) => (d.home ? '' : [d.pos.x.toFixed(2), d.pos.z.toFixed(2), d.rot.toFixed(1), d.m.name].join(','))).join(';'); else o.dm = null; return o; }

@@ -15,6 +15,7 @@ import { buildMotelWorld } from './motel/world.js';
 import { buildMallWorld } from './mall/world.js';
 import { Avatars, COLORS } from './game/avatars.js';
 import { Hand } from './gfx/hand.js';
+import { DevPanel } from './dev.js';
 import { Net } from './net.js';
 import { saves, freeScene, Governor, guardContext, crashes } from './safety.js';
 
@@ -33,11 +34,15 @@ const game = {
   reprobe(only) { if (!gfx.q.lite) stages[game.levelNo].probe(only); },
   onEscape(local) { ending(local); },
   autosave() { game.dirty = true; },
+  // dev panel switches. In co-op "pause entities" is shared, because only one player's machine moves them
+  cheat: { frozen: false, god: false, fly: false, speed: 1, bright: 1 }, dev: false,
+  get frozen() { return net.online ? !!(game.shared && game.shared.devFrozen) : game.cheat.frozen; },
+  stage() { return stages[game.levelNo]; },
 };
 if (DEBUG) saves.key = 'fr_save_debug'; // test runs must never touch somebody's real save
 window.game = game;
 // W, level and avatars always belong to the level being played; the other one waits in `stages`
-let W, player, director, level, avatars, hand;
+let W, player, director, level, avatars, hand, dev;
 let probe = () => {};
 const stages = {};
 // everything that differs from level to level, apart from the level itself
@@ -63,6 +68,7 @@ let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getI
   player = new Player(gfx.camera, W.ctx.colliders);
   director = new Director({ gfx, player, ui, audio });
   game.player = player; game.director = director;
+  dev = new DevPanel({ game, gfx, ui, net, player, director, lock, start: startGame, relaunch(no) { sessionStorage.setItem('fr_devjump', no); location.reload(); } });
   level = new Level1(game);
   game.level = level;
   avatars = new Avatars(gfx.scene, W.lights.remoteTorches);
@@ -128,7 +134,7 @@ function setQuality(q) {
 function applyStage(no) {
   const st = stages[no]; game.levelNo = no;
   ({ W, level, avatars } = st); game.level = level;
-  gfx.setScene(st.scene); gfx.bloom.strength = 0.55; gfx.renderer.toneMappingExposure = st.exposure;
+  gfx.setScene(st.scene); gfx.bloom.strength = 0.55; game.exposure = st.exposure; gfx.renderer.toneMappingExposure = st.exposure * game.cheat.bright;
   player.colliders = st.colliders; player.vel.set(0, 0, 0);
   if (level.surface) player.surface = () => level.surface(); else if (no === 2) player.surface = () => 'wet'; else delete player.surface;
   player.groundAt = level.groundAt || null; player.gy = 0; $('noise').classList.add('off'); $('faces').classList.add('hidden'); $('stare').classList.remove('on', 'hot');
@@ -179,6 +185,7 @@ function setupMenu() {
     cont.onclick = () => resumeSave(sv);
     if (sessionStorage.getItem('fr_resume')) { sessionStorage.removeItem('fr_resume'); $('menu').classList.add('hidden'); showCrash('TAPE REPAIRED', `Level ${LEVELS[sv.level].word}, right where you were.`, () => { $('crash').classList.add('hidden'); resumeSave(sv); }); }
   }
+  { const to = +sessionStorage.getItem('fr_devjump'); if (LEVELS[to]) { sessionStorage.removeItem('fr_devjump'); $('menu').classList.add('hidden'); game.name = localStorage.getItem('fr_name') || 'Guest'; showCrash('DEV PANEL', `Level ${LEVELS[to].word}, from the beginning.`, () => { $('crash').classList.add('hidden'); startGame(Math.floor(Math.random() * 1e9), false, to); }, `▶ START LEVEL ${to}`); } }
   $('btn-lite').classList.toggle('on', !!gfx.q.lite);
   $('btn-lite').querySelector('b').textContent = gfx.q.lite ? 'ON' : 'OFF';
   $('btn-lite').onclick = toggleLite;
@@ -211,6 +218,7 @@ function setupMenu() {
   $('btn-start').onclick = () => net.updateMeta({ started: true, startedAt: Date.now() });
   $('btn-leave').onclick = async () => { await net.leave(); location.href = location.pathname; };
   $('btn-resume').onclick = () => { $('pause').classList.add('hidden'); lock(); };
+  $('btn-dev').onclick = () => dev.show();
   $('btn-quit').onclick = async () => { saveNow(); if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-again').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-next').onclick = () => {
@@ -269,7 +277,7 @@ function openLobby(code, isHost, meta) {
       if (m.started && !started) { started = true; $('lobby').classList.add('hidden'); startGame(m.seed, true, no); }
       else if (started && no > game.levelNo && game.mode !== 'load') startGame(m.seed, true, no); // the host moved everyone on
     },
-    state: (s) => { game.shared = s; if (game.mode === 'play') level.applyRemote(s); },
+    state: (s) => { game.shared = s; if (s.dev) game.dev = true; if (game.mode === 'play') level.applyRemote(s); },
     players: (p) => {
       game.players = p;
       $('lobby-players').innerHTML = Object.entries(p).map(([uid, x]) => `<li style="color:${x.color}">${escapeHtml(x.name)}${uid === net.uid ? ' (you)' : ''}${uid === game.host ? ' ★' : ''}</li>`).join('');
@@ -288,7 +296,7 @@ function openLobby(code, isHost, meta) {
 function resumeSave(sv) { game.name = localStorage.getItem('fr_name') || 'Guest'; startGame(sv.seed, false, sv.level, sv); }
 function saveNow() {
   game.dirty = false; if (net.online || game.mode !== 'play' || !level.running || game.ending || !level.save) return;
-  saves.write({ level: game.levelNo, seed: game.seed, time: game.playT, hints: game.hints, ...level.save() });
+  saves.write({ level: game.levelNo, seed: game.seed, time: game.playT, hints: game.hints, dev: game.dev, ...level.save() });
 }
 function showCrash(title, sub, go, label = '▶ KEEP PLAYING') { $('crash-title').textContent = title; $('crash-sub').textContent = sub; $('btn-recover').textContent = label; $('btn-recover').onclick = go; $('btn-crashmenu').onclick = () => { location.href = location.pathname; }; $('crash').classList.remove('hidden'); if (document.exitPointerLock) document.exitPointerLock(); }
 // The graphics driver reset. Nothing on screen can be rescued, but the run is saved: reload a notch lower and carry on.
@@ -308,6 +316,7 @@ async function begin(seed, intro, no, resume) {
   const fresh = no !== game.levelNo;
   if (fresh) await enterLevel(no); else applyStage(no);
   game.ending = false; game.hints = 0; game.playT = 0; ui.notesPinned = false;
+  { const c = game.cheat; game.dev = !!(resume && resume.dev) || c.frozen || c.god || c.fly || c.speed > 1 || !!(net.online && game.shared && game.shared.dev); }
   if (no > 1) audio.leaveHouse(); if (no !== 2) audio.leaveLot(); if (no !== 3) audio.leaveMotel(); if (no !== 4) audio.leaveMall();
   if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P); else if (no === 4) audio.mallAmbience(W.P);
   else { audio.ambience(); audio.fire(V(-6.6, 0.4, 0)); audio.staticLoop(W.P.tv.pos); }
@@ -354,13 +363,13 @@ document.addEventListener('pointerlockerror', lockFailed);
 document.addEventListener('pointerlockchange', () => {
   const locked = !!document.pointerLockElement;
   if (locked) { $('gate').classList.add('hidden'); $('pause').classList.add('hidden'); return; }
-  if (game.mode !== 'play' || game.chatOpen) return;
+  if (game.mode !== 'play' || game.chatOpen || dev.open) return;
   if (level.focus) { level.leaveFocus(); $('gate').classList.remove('hidden'); return; }
   if (director.active) { $('gate').classList.remove('hidden'); return; }
   $('pause').classList.remove('hidden');
 });
 const drag = { on: false, moved: 0 };
-const UI_TARGET = 'button,input,select,textarea,a,#pause,#gate,#menu,#lobby,#end';
+const UI_TARGET = 'button,input,select,textarea,a,#pause,#gate,#menu,#lobby,#end,#dev';
 addEventListener('mousemove', (e) => {
   if (game.mode !== 'play') return;
   const locked = !!document.pointerLockElement;
@@ -394,6 +403,8 @@ addEventListener('keydown', (e) => {
     else if (e.key === 'Escape') closeChat();
     return;
   }
+  if (e.code === 'Backquote') { e.preventDefault(); dev.toggle(); return; }
+  if (dev.open) { if (e.code === 'Escape') dev.close(); return; }
   if (level.focus && level.focusKey(e.code, e.key)) { e.preventDefault(); return; }
   if (e.code === 'Escape' && !document.pointerLockElement && !level.inspecting && $('gate').classList.contains('hidden')) {
     $('pause').classList.remove('hidden'); endDrag(); return;
@@ -425,13 +436,13 @@ async function ending(local) {
   $('end-title').textContent = LEVELS[no].end;
   $('end-sub').textContent = `level ${no} complete`;
   $('end-tease').textContent = LEVELS[no].tease;
-  $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}${no > 1 ? `<br>DEATHS ${level.deaths}` : ''}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>`;
+  $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}${no > 1 ? `<br>DEATHS ${level.deaths}` : ''}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>${game.dev ? '<br><span style="font-size:18px;color:#ff8a66">DEV RUN · not on the leaderboard</span>' : ''}`;
   $('btn-next').textContent = `CONTINUE → LEVEL ${no + 1}`; $('end-wait').textContent = `Waiting for the host to go on to level ${no + 1}…`;
   $('btn-next').classList.toggle('hidden', no >= LAST || !game.isHost());
   $('end-wait').classList.toggle('hidden', no >= LAST || game.isHost());
   $('end').classList.remove('hidden');
   ui.hud(false);
-  if (local && net.ready && elapsed > 15 && !DEBUG) net.submitScore({ names, time: elapsed, mode: `${no > 1 ? `l${no}-` : ''}${net.online ? 'coop' : 'solo'}` }).catch(() => {});
+  if (local && net.ready && elapsed > 15 && !DEBUG && !game.dev) net.submitScore({ names, time: elapsed, mode: `${no > 1 ? `l${no}-` : ''}${net.online ? 'coop' : 'solo'}` }).catch(() => {});
 }
 
 async function houseEnding() {
@@ -509,7 +520,7 @@ const tick = () => new Promise((r) => { waiting.push(r); chan.port2.postMessage(
 function frame(dt) {
   if (game.mode === 'load' || game.mode === 'error') return; // the next level is still being built
   // alone, a paused game really is paused: nothing walks up to you while you're in the menu
-  if (!net.online && game.mode === 'play' && (!$('pause').classList.contains('hidden') || (!$('gate').classList.contains('hidden') && !director.active))) dt = 0;
+  if (!net.online && game.mode === 'play' && (dev.open || !$('pause').classList.contains('hidden') || (!$('gate').classList.contains('hidden') && !director.active))) dt = 0;
   t += dt; game.playT += dt;
   const T = player.torch;
   if (game.mode === 'menu' || game.mode === 'lobby') {

@@ -404,6 +404,7 @@ export class Level2 extends LevelBase {
   onHeld(w) { this.g.audio.whisper(V(w.pos.x, 2, w.pos.z)); if (!this.toldHeld) { this.toldHeld = true; this.say('It stops at the edge of the light. Stay here. Don\'t move.', 3400); } }
   onGaveUp(w) { const at = V(w.pos.x, 1.5, w.pos.z); this.g.audio.poof(at); this.g.audio.whisper(at); this.g.audio.tension(0.15); if (!this.toldGone) { this.toldGone = true; this.say('Gone. Back to where it was standing, probably.', 3000); } }
   async die(w) {
+    if (this.g.cheat.god) return;
     if (this.dying) return; this.dying = true; this.deaths++;
     const g = this.g, A = g.audio, D = g.director, ply = g.player, W = this.watchers, film = g.gfx.film.uniforms; if (this.focus) this.leaveFocusSilently(); this.breakerMem = 0;
     await D.play(async (d) => {
@@ -424,6 +425,7 @@ export class Level2 extends LevelBase {
   }
   // The fence is live, and it is not a warning shot.
   async electrocute(f) {
+    if (this.g.cheat.god) { this.g.audio.arcSnap(this.g.player.pos); this.say('That would have killed you.', 2200); return; }
     if (this.dying) return; this.dying = true; this.deaths++; this.fried = (this.fried || 0) + 1;
     const g = this.g, A = g.audio, D = g.director, ply = g.player, L = this.L, film = g.gfx.film.uniforms, x = f.ax === 'x', arcs = this.arcs;
     const n = x ? V(0, 0, f.n) : V(f.n, 0, 0), along = x ? V(1, 0, 0) : V(0, 0, 1), base = V(x ? ply.pos.x : f.at, 0, x ? f.at : ply.pos.z), at = (y, s = 0) => base.clone().addScaledVector(along, s).setY(y); this.arcFlash = 0;

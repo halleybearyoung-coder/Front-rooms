@@ -31,6 +31,11 @@ the list; close-ups show the clue they need.
 
 **Saves.** Solo runs save as you go. The menu shows **CONTINUE** with the level and your time. Finishing a level clears the save.
 
+**Dev panel.** Press **` ** (backquote) in a level, or DEV in the pause menu, and enter the password. It can teleport, give items, pause the
+entities, stop you dying, fly through walls, change speed and brightness, skip a step, finish a level, jump to any level and show the answers.
+The page only keeps a salted hash of the password, but everything runs in the browser, so treat it as a lock against casual players. Any run that
+opened the panel is marked as a dev run and never posted to the leaderboard. In co-op, pausing the entities applies to everyone.
+
 ## Level 1: the house
 
 The house is a living room, a foyer with stairs to a dark upper floor (and a closet underneath), and a dining room.

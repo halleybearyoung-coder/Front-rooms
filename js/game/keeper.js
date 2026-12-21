@@ -43,14 +43,14 @@ export class KeeperAI {
 
   // ------------------------------------------------------------ hearing
   hear(x, z, loud, who = 'player') {
-    if (this.state === 'off' || this.state === 'cut' || !this.sim) return; const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); let r = loud * (this.free ? 1.25 : 1); if (d > r) return; if (blocked({ x: this.pos.x, y: 1.9, z: this.pos.z }, { x, y: 1, z }, this.lv.W.ctx.walls.filter((w) => !w.ref.off))) r *= 0.55; if (d > r) return;
+    if (this.state === 'off' || this.state === 'cut' || !this.sim || this.g.frozen) return; const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); let r = loud * (this.free ? 1.25 : 1); if (d > r) return; if (blocked({ x: this.pos.x, y: 1.9, z: this.pos.z }, { x, y: 1, z }, this.lv.W.ctx.walls.filter((w) => !w.ref.off))) r *= 0.55; if (d > r) return;
     const k = 1 - d / r, hot = this.state === 'listen' || this.state === 'look' || this.state === 'search' || this.state === 'hunt'; this.target = [x, z]; this.heardT = 0;
     if (this.state === 'hunt') { this.retarget = true; return; } if (hot || k > 0.5) { this.set('hunt'); this.route(x, z); this.lv.onHunt(who); return; } if (this.state === 'answer') return; this.set('listen'); this.lv.onListen();
   }
   set(s) { if (this.state !== s) { this.prev = this.state; this.state = s; this.t = 0; } }
   call(x, z) { if (this.sim && this.state !== 'off' && this.state !== 'hunt' && this.state !== 'cut') { this.answerAt = [x, z]; this.set('answer'); this.route(x, z); } }
   get away() { return this.state !== 'push' && this.state !== 'off' && Math.hypot(this.pos.x - this.cartPos.x, this.pos.z - this.cartPos.z) > 1.25; }
-  get hunting() { return this.state === 'hunt'; }
+  get hunting() { return this.state === 'hunt' && !this.g.frozen; }
 
   start(at = null) { this.model.root.visible = true; this.free = !!this.lv.S.mDrain; this.pos.set(...(at || [0, 0, -24.3])); this.rot = 0; this.stop = 0; this.path = []; this.speed = 0; this.L.cartLevel = 1; if (this.free) { this.set('search'); } else { this.cartPos.set(this.pos.x, 0, this.pos.z + 0.95); this.cartRot = 0; this.set('push'); this.toStop(); } }
   toStop() { const s = this.round[this.stop]; if (!this.route(s.x, s.z)) this.stop = (this.stop + 1) % this.round.length; }
@@ -58,10 +58,10 @@ export class KeeperAI {
     const f = this.v.set(Math.sin(this.rot), 0, Math.cos(this.rot)); this.cartPos.set(this.pos.x + f.x * 0.94, 0, this.pos.z + f.z * 0.94); this.cartRot = this.rot; void dt;
   }
   update(dt, t, live) {
-    const p = this.g.player.pos, P = this.P; if (this.state === 'off') return; this.t += dt; const m = { push: 0, hunt: 0, listen: 0, yaw: 0, tilt: 0, bend: 0 };
+    const p = this.g.player.pos, P = this.P; if (this.state === 'off') return; const frozen = this.g.frozen && this.state !== 'cut'; if (frozen) { live = false; this.speed = 0; } else this.t += dt; const m = { push: 0, hunt: 0, listen: 0, yaw: 0, tilt: 0, bend: 0 };
     if (this.state !== 'cut') {
-      if (!this.sim) this.follow(dt); else if (live) this.think(dt, t);
-      if (live && this.state !== 'answer' && !this.g.net?.dead) { const d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z), touch = this.state === 'hunt' ? KILL : 0.52; if (d < touch && Math.abs((this.g.player.gy || 0) - this.y()) < 1) { this.lv.die(); return; } }
+      if (frozen) { /* paused from the dev panel */ } else if (!this.sim) this.follow(dt); else if (live) this.think(dt, t);
+      if (live && !this.g.cheat.god && this.state !== 'answer' && !this.g.net?.dead) { const d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z), touch = this.state === 'hunt' ? KILL : 0.52; if (d < touch && Math.abs((this.g.player.gy || 0) - this.y()) < 1) { this.lv.die(); return; } }
     }
     const s = this.state, near = Math.hypot(p.x - this.pos.x, p.z - this.pos.z); m.push = s === 'push' || s === 'cut' && this.cutPush ? 1 : 0; m.hunt = s === 'hunt' ? 1 : s === 'look' ? 0.25 : this.cutHunt || 0; m.listen = s === 'listen' || s === 'search' ? 1 : 0; m.tilt = s === 'listen' ? 0.55 * Math.sin(this.t * 2.2) + 0.4 : s === 'search' ? Math.sin(this.t * 1.7) * 0.6 : 0; m.yaw = s === 'search' ? Math.sin(this.t * 1.1) * 1.2 : 0; m.bend = s === 'clean' && this.t > 2.2 ? 0.5 : 0;
     m.shh = this.cutShh || 0; this.model.pose(dt, t, this.walk, m); this.model.root.position.set(this.pos.x, this.y(), this.pos.z); this.model.root.rotation.y = this.rot;
