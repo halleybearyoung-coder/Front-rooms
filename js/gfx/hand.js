@@ -7,17 +7,19 @@ import { noMicro } from './shading.js';
 import { fabric } from './textures.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
-export class Hand {
-  constructor() {
-    const g = (this.root = new THREE.Group()), front = (m) => patch(m, 'front', (s) => {
+// draws a viewmodel material in front of everything
+export const front = (m) => patch(m, 'front', (s) => {
       s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z*0.12 - gl_Position.w*0.88;');
       // the torch's own light starts behind the lens, so it must not light the hand that holds it
-      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\nif (distance(spotLight.position, vec3(0.2,-0.2,-0.15)) < 0.4) directLight.color = vec3(0.0);'));
-    });
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\nif (distance(vec3(abs(spotLight.position.x), spotLight.position.yz), vec3(0.2,-0.2,-0.15)) < 0.4) directLight.color = vec3(0.0);'));
+});
+export class Hand {
+  constructor() {
+    const g = (this.root = new THREE.Group());
     const kn = fabric({ base: '#26282c', accent: '#2c2f34', size: 256, seed: 77, pattern: false }), sl = fabric({ base: '#2f352c', accent: '#353c31', size: 256, seed: 78, pattern: false });
     const glove = front(new THREE.MeshStandardMaterial({ map: kn.map, normalMap: kn.normalMap, roughness: 0.95 })), coat = front(new THREE.MeshPhysicalMaterial({ map: sl.map, normalMap: sl.normalMap, roughness: 0.75, sheen: 0.5, sheenColor: new THREE.Color(0x667066) }));
     const metal = front(new THREE.MeshStandardMaterial({ color: 0x17181a, metalness: 0.75, roughness: 0.34 })), ring = front(new THREE.MeshStandardMaterial({ color: 0xa8acb0, metalness: 1, roughness: 0.22 })), red = front(new THREE.MeshStandardMaterial({ color: 0x8a1a12, roughness: 0.4 }));
-    this.lens = front(new THREE.MeshBasicMaterial({ color: 0x222018 }));
+    this.mats = { glove, coat, metal, ring }; this.side = 1; this.lens = front(new THREE.MeshBasicMaterial({ color: 0x222018 }));
     const add = (m, p = g) => { m.castShadow = false; m.receiveShadow = true; p.add(m); return m; };
     // ---- torch, pointing down -z
     const t = (this.torch = new THREE.Group()); g.add(t);
@@ -46,8 +48,8 @@ export class Hand {
     this.show += ((visible ? 1 : 0) - this.show) * Math.min(1, dt * 7); const s = this.show, vis = s > 0.02; this.root.visible = vis; this.glow.visible = vis && on; this.lens.color.setRGB(...(on ? [9, 8, 6.2] : [0.05, 0.048, 0.04])); if (!vis) return;
     const T = player.torch, b = player.bob, a = player.bobAmt, sway = Math.sin(performance.now() * 0.0011) * 0.0025;
     // sits low on the right; swings with the step and drags behind quick turns
-    this.off.set(0.158 + Math.cos(b) * 0.008 * a, -0.148 - 0.3 * (1 - s) - Math.abs(Math.sin(b)) * 0.012 * a + sway, -0.37); this.root.position.copy(this.off).applyQuaternion(cam.quaternion).add(cam.position);
-    this.e.set(T.pitch * 0.6 + player.pitch * 0.4 + 0.05 + 0.6 * (1 - s), T.yaw + 0.07, Math.sin(b) * 0.018 * a, 'YXZ'); this.root.quaternion.setFromEuler(this.e);
+    const sd = (this.side += ((player.torch.side < 0 ? -1 : 1) - this.side) * Math.min(1, dt * 9)), left = sd < 0; this.root.scale.x = left ? -1 : 1; this.off.set((0.158 + Math.cos(b) * 0.008 * a) * (left ? -1 : 1), -0.148 - 0.34 * (1 - Math.abs(sd)) - 0.3 * (1 - s) - Math.abs(Math.sin(b)) * 0.012 * a + sway, -0.37); this.root.position.copy(this.off).applyQuaternion(cam.quaternion).add(cam.position);
+    this.e.set(T.pitch * 0.6 + player.pitch * 0.4 + 0.05 + 0.6 * (1 - s), T.yaw + (left ? -0.07 : 0.07), Math.sin(b) * 0.018 * a, 'YXZ'); this.root.quaternion.setFromEuler(this.e);
     this.glow.position.set(0, 0, -0.125).applyQuaternion(this.root.quaternion).add(this.root.position); this.glow.material.opacity = 0.3 * s;
   }
 }

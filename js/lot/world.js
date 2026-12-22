@@ -11,7 +11,7 @@ export async function buildLotWorld(gfx, houseMaterials, progress = () => {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07080a); scene.fog = new THREE.FogExp2(0x0d0f13, FOG);
   const M = await makeLotMaterials(houseMaterials, progress);
-  const ctx = { scene, M, b: new Batcher(), colliders: [], occluders: [], quality: gfx.q };
+  const ctx = { scene, M, b: new Batcher((x, z) => `${Math.floor((x + 21) / 14.1)},${Math.floor((z + 22) / 14.8)}`), colliders: [], occluders: [], quality: gfx.q };
   progress('cars'); await new Promise((r) => setTimeout(r, 0));
   const P = buildLot(ctx);
   ctx.b.build(scene);

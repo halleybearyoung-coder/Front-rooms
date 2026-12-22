@@ -8,9 +8,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export { V };
 
 export class Batcher {
-  constructor() { this.buckets = new Map(); }
+  // cell: how to split the scenery up. A function of a piece's centre; pieces with the same answer are merged together
+  constructor(cell = null) { this.buckets = new Map(); this.cell = cell; }
   addGeo(geo, mat, { cast = true, receive = true } = {}) {
-    const key = `${mat.uuid}|${cast ? 1 : 0}${receive ? 1 : 0}`;
+    let key = `${mat.uuid}|${cast ? 1 : 0}${receive ? 1 : 0}`; if (this.cell) { geo.computeBoundingBox(); const q = geo.boundingBox; key += this.cell((q.min.x + q.max.x) / 2, (q.min.z + q.max.z) / 2, Math.max(q.max.x - q.min.x, q.max.z - q.min.z)); }
     let b = this.buckets.get(key);
     if (!b) { b = { mat, cast, receive, geos: [] }; this.buckets.set(key, b); }
     let g = geo.index ? geo.toNonIndexed() : geo;

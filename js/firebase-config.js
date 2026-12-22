@@ -1,4 +1,4 @@
-// Firebase web config for the "The Front Rooms" Firebase project (project id: tug0fwar).
+// Firebase web config for The Abandoned. The Firebase project was created under the old name, The Front Rooms (project id: tug0fwar).
 // These values are public identifiers, not secrets; access is controlled by database.rules.json.
 export const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.5.1';
 

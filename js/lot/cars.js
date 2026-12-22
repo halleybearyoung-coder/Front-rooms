@@ -38,7 +38,7 @@ function mirrored(g) { // reflect x and flip winding
   return c;
 }
 
-export function buildCar(M, type, paint, { flat = -1, plate = 'FR 1996', seed = 1, lite = false, own = true } = {}) {
+export function buildCar(M, type, paint, { flat = -1, plate = 'AB 1996', seed = 1, lite = false, own = true } = {}) {
   const rb = (w, h, d, r, seg, s) => rbox(w, h, d, r, lite || seg < 3 ? 1 : 2, s), few = (n) => Math.max(1, Math.round(n * (lite ? 0.35 : 0.75))); // there are fourteen of these, so triangles count
   const T = CAR_TYPES[type], g = new THREE.Group(), topY = curve(T.top), L = T.half, G = T.gh;
   const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = mesh(geo, mat, x, y, z, rx, ry, rz); g.add(m); return m; };

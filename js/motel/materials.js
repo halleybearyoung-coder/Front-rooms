@@ -26,6 +26,16 @@ function poolLit(m, u, { above = 1 } = {}) {
   });
 }
 
+// what the Housekeeper is made of (the index needs her without her motel)
+let KEEP = null;
+export function keeperMaterials() {
+  if (KEEP) return KEEP; const M = {}, std = (o, uv = 1, g = null) => { const m = new THREE.MeshStandardMaterial(o); m.userData.uv = uv; if (g) addGrime(m, g); return m; }, phys = (o, uv = 1) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = uv; return m; };
+  const g = TX.fabric({ base: '#8f8a78', accent: '#a29c88', seed: 42, pattern: false }); M.towel = phys({ map: g.map, normalMap: g.normalMap, normalScale: n2(1), roughness: 0.98, sheen: 1, sheenColor: new THREE.Color(0xffffff), color: 0xf0ead8 }, 1 / 0.22);
+  M.glove = phys({ color: 0xe6bf00, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.35 });
+  const cl = TX.fabric({ base: '#4d5a62', accent: '#56646d', size: 512, seed: 61, pattern: false }), al = TX.fabric({ base: '#b9b3a0', accent: '#c2bcaa', size: 512, seed: 62, pattern: false }), rep = (t) => { t.repeat.set(2.2, 2.2); return t; };
+  M.uniform = phys({ map: rep(cl.map), normalMap: rep(cl.normalMap), normalScale: n2(1.1), roughness: 0.93, sheen: 0.25, sheenColor: new THREE.Color(0x6a7884), side: THREE.DoubleSide }); M.apron = std({ map: rep(al.map), normalMap: rep(al.normalMap), normalScale: n2(1), roughness: 0.94, side: THREE.DoubleSide }, 1, { amount: 0.8, stains: 1, floorDark: 0.6, seed: 3 });
+  return (KEEP = M);
+}
 export async function makeMotelMaterials(M0, LM, ru, progress = () => {}) {
   const M = {}, step = async (l, f) => { f(); progress(l); await new Promise((r) => setTimeout(r, 0)); };
   const std = (o, uv = 1, g = null) => { const m = new THREE.MeshStandardMaterial(o); m.userData.uv = uv; if (g) addGrime(m, g); return m; }, phys = (o, uv = 1, g = null) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = uv; if (g) addGrime(m, g); return m; };
@@ -46,7 +56,6 @@ export async function makeMotelMaterials(M0, LM, ru, progress = () => {}) {
   await step('ceiling panels', () => { const a = MT.acoustic(); M.panels = std({ map: a.map, normalMap: a.normalMap, normalScale: n2(0.6), roughness: 0.95 }, 1 / 1.2, { amount: 0.3, stains: 0.5, floorDark: 0, seed: 2 }); });
   await step('bedspreads', () => {
     const f = TX.fabric({ base: '#7a3b22', accent: '#b5803c', seed: 41 }); M.spread = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(0.8), roughness: 0.85, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xc08050) }, 1 / 0.5);
-    const g = TX.fabric({ base: '#8f8a78', accent: '#a29c88', seed: 42, pattern: false }); M.towel = phys({ map: g.map, normalMap: g.normalMap, normalScale: n2(1), roughness: 0.98, sheen: 1, sheenColor: new THREE.Color(0xffffff), color: 0xf0ead8 }, 1 / 0.22);
     const c = TX.fabric({ base: '#5a5240', accent: '#6d6248', seed: 43 }); M.drape = phys({ map: c.map, normalMap: c.normalMap, roughness: 0.9, side: THREE.DoubleSide, sheen: 0.7, sheenColor: new THREE.Color(0xa09070) }, 1 / 0.5);
   });
   // polished floors mirror what stands on them; the deck is wet
@@ -57,9 +66,7 @@ export async function makeMotelMaterials(M0, LM, ru, progress = () => {}) {
   // the front door at the bottom of the pool: it has to be seen through two and a half metres of water
   M.sunkDoor = std({ color: 0x8a2018, roughness: 0.4 }); M.sunkTrim = std({ color: 0xd8ccb0, roughness: 0.5 }); M.sunkBrass = std({ color: 0xd0a040, roughness: 0.3, metalness: 0.6 }); for (const m of [M.sunkDoor, M.sunkTrim, M.sunkBrass]) poolLit(m, M.pool);
   M.water = waterMaterial(ru, M.pool);
-  M.glove = phys({ color: 0xe6bf00, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.35 });
-  const cl = TX.fabric({ base: '#4d5a62', accent: '#56646d', size: 512, seed: 61, pattern: false }), al = TX.fabric({ base: '#b9b3a0', accent: '#c2bcaa', size: 512, seed: 62, pattern: false }), rep = (t) => { t.repeat.set(2.2, 2.2); return t; };
-  M.uniform = phys({ map: rep(cl.map), normalMap: rep(cl.normalMap), normalScale: n2(1.1), roughness: 0.93, sheen: 0.25, sheenColor: new THREE.Color(0x6a7884), side: THREE.DoubleSide }); M.apron = std({ map: rep(al.map), normalMap: rep(al.normalMap), normalScale: n2(1), roughness: 0.94, side: THREE.DoubleSide }, 1, { amount: 0.8, stains: 1, floorDark: 0.6, seed: 3 });
+  Object.assign(M, keeperMaterials());
   for (const k of ['stucco', 'galv', 'asphalt', 'paint', 'concrete', 'curbRed', 'carBlack', 'cars', 'carGlass', 'tyre', 'rust', 'lens', 'tail', 'amber', 'yellow']) M[k] = LM[k];
   for (const k of ['wood', 'woodDark', 'cherry', 'oak', 'wainscot', 'trim', 'trimDark', 'brass', 'brassDull', 'chrome', 'steel', 'metalGrey', 'iron', 'plasticBlack', 'plasticBeige', 'plasticRed', 'paper', 'linen', 'velvet', 'couch', 'armchair', 'ceramic', 'ceramicBlue', 'leaf', 'dirt', 'glass', 'glassDark', 'rubber', 'carpet', 'rug', 'plaster', 'coat1', 'lampshade', 'bark']) M[k] = M0[k];
   M.black = new THREE.MeshBasicMaterial({ color: 0 });
@@ -73,7 +80,7 @@ function waterMaterial(ru, pu) {
     fragmentShader: `uniform sampler2D tRefl; uniform float reflOn, pT, pLight, stir; uniform vec3 pGlow; varying vec3 vW; varying vec4 vRP;
       float h2(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } float vn(vec2 x){ vec2 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
       float hgt(vec2 p){ float t=pT; float a = vn(p*1.3+vec2(t*0.25,t*0.12))*0.6 + vn(p*2.9-vec2(t*0.2,-t*0.33))*0.3 + vn(p*7.1+vec2(-t*0.5,t*0.4))*0.1; vec2 c=p-vec2(13.0,-24.5); float r=length(c); a += stir*(sin(r*9.0-t*7.0+atan(c.y,c.x)*3.0)*0.35*exp(-r*0.5) - 1.6*exp(-r*r*1.4)); return a; }
-      void main(){ vec2 p=vW.xz; float e=0.05, h0=hgt(p); vec3 n=normalize(vec3((h0-hgt(p+vec2(e,0.)))*(1.5+stir), 1.0, (h0-hgt(p+vec2(0.,e)))*(1.5+stir))); vec3 v=normalize(cameraPosition-vW); float f=0.06+0.94*pow(1.0-max(dot(n,v),0.0),3.6);
+      void main(){ vec2 p=vW.xz; float e=0.05, h0=hgt(p); vec3 n=normalize(vec3((h0-hgt(p+vec2(e,0.)))*(1.5+stir), 1.0, (h0-hgt(p+vec2(0.,e)))*(1.5+stir))); vec3 v=normalize(cameraPosition-vW); float f=0.06+0.94*pow(1.0-clamp(dot(n,v),0.0,1.0),3.6);
         vec3 refl = reflOn>0.5 ? min(texture2D(tRefl, vRP.xy/vRP.w + n.xz*0.16).rgb, vec3(5.0)) : vec3(0.05,0.10,0.11);
         vec3 body = pGlow*pLight*(0.03+0.10*h0*h0); float spec=pow(max(dot(reflect(-v,n), normalize(vec3(0.3,0.8,0.25))),0.0),160.0)*0.6;
         vec3 col = mix(body, refl, f) + spec*vec3(0.9,1.0,1.0)*0.4; float crest = smoothstep(0.56,0.86,h0), slope = clamp(length(n.xz)*2.2, 0.0, 1.0); col += pGlow*pLight*(crest*0.34 + slope*0.10) + vec3(0.7,0.95,1.0)*pow(max(dot(n, normalize(v+vec3(0.35,0.9,-0.2))),0.0),220.0)*1.6; float a = clamp(0.36 + f*0.9 + crest*0.22 + slope*0.16 + stir*0.2, 0.0, 1.0); gl_FragColor = vec4(col, a);

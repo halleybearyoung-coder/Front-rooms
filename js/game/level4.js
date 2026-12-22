@@ -222,6 +222,7 @@ export class Level4 extends LevelBase {
   applyPlayers(players, me) { this.ai.apply(players, me); }
 
   // ===================================================================== per frame
+  danger() { return this.dying ? 0 : Math.min(1, Math.max(0.12 * Math.max(0, this.menace()), 0.95 * Math.max(0, 1 - ((this.ai.near ?? 99) - 1) / 9) * (this.menace() > 0 ? 1 : 0), (this.ai.behind || 0) * 0.8)); }
   update(dt, t) {
     const g = this.g, P = this.P, L = this.L, A = g.audio, film = g.gfx.film.uniforms, ply = g.player, S = this.S, z = this.zone(); this.time += dt; if (this.updateTweens(dt) && L.wave < -50) L.markShadows(); if (!g.net.online) this.ai.sim = true;
     const live = this.running && !g.director.active && !this.inspecting && !this.dying; this.ai.update(dt, t, live); this.clawStep(dt);

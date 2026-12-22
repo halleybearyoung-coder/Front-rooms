@@ -32,7 +32,7 @@ export class Player {
 
   look(dx, dy) {
     if (!this.enabled) return;
-    const s = 0.0022 * this.sens;
+    const s = 0.0022 * this.sens * (1 - 0.45 * (this.aimK || 0));
     this.tYaw -= dx * s;
     this.tPitch = Math.max(-1.45, Math.min(1.45, this.tPitch - dy * s));
   }
@@ -124,6 +124,6 @@ export class Player {
     const e = new THREE.Euler(T.pitch + sway * 0.5 - 0.02, T.yaw + sway, 0, 'YXZ');
     T.dir.set(0, 0, -1).applyEuler(e);
     const right = new THREE.Vector3(1, 0, 0).applyEuler(c.rotation);
-    T.pos.copy(c.position).addScaledVector(right, 0.2).add(new THREE.Vector3(0, -0.2, 0)).addScaledVector(this.fwd, 0.15);
+    T.pos.copy(c.position).addScaledVector(right, T.side < 0 ? -0.2 : 0.2).add(new THREE.Vector3(0, -0.2, 0)).addScaledVector(this.fwd, 0.15);
   }
 }

@@ -27,6 +27,12 @@ function fibreglass(o, seed) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (dSoft-0.5)*0.35 + dCrk*0.4, 0.08, 1.0);');
   });
 }
+let DUMMY = null;
+export function dummyMaterials() {
+  if (DUMMY) return DUMMY; const M = {}, phys = (o) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = 1; return m; };
+    M.dummy = fibreglass({ color: 0xcdbba6 }, 1); M.dummyBlack = fibreglass({ color: 0x15141a, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }, 2); const f = TX.fabric({ base: '#e6e6e6', accent: '#dcdcdc', size: 512, seed: 81, pattern: false }); M.cloth = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(1.1), roughness: 0.92, sheen: 0.35, sheenRoughness: 0.5, sheenColor: V3(0.5, 0.48, 0.45), vertexColors: true, side: THREE.DoubleSide }); M.cloth.defines = { ...M.cloth.defines, NO_MICRO: '' };
+  return (DUMMY = M);
+}
 // one slider brings the whole place back to life
 export async function makeMallMaterials(M0, progress = () => {}) {
   const M = {}, ru = (M.refl = reflUniforms()), step = async (l, f) => { f(); progress(l); await new Promise((r) => setTimeout(r, 0)); };
@@ -44,7 +50,7 @@ export async function makeMallMaterials(M0, progress = () => {}) {
   });
   await step('shutters', () => { const s = XT.shutter(); M.shutter = std({ map: s.map, normalMap: s.normalMap, normalScale: n2(1.4), metalness: 0.55, roughness: 0.5 }, 1 / 0.9, { amount: 0.5, stains: 0.9, floorDark: 0.4, seed: 15 }); });
   await step('mannequins', () => {
-    M.dummy = fibreglass({ color: 0xcdbba6 }, 1); M.dummyBlack = fibreglass({ color: 0x15141a, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }, 2); const f = TX.fabric({ base: '#e6e6e6', accent: '#dcdcdc', size: 512, seed: 81, pattern: false }); M.cloth = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(1.1), roughness: 0.92, sheen: 0.35, sheenRoughness: 0.5, sheenColor: V3(0.5, 0.48, 0.45), vertexColors: true, side: THREE.DoubleSide }); M.cloth.defines = { ...M.cloth.defines, NO_MICRO: '' };
+    Object.assign(M, dummyMaterials());
   });
   await step('fir tree', () => { const t = XT.firBranch(); M.fir = std({ map: t, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, color: 0xb9c8b4 }); M.fir.alphaToCoverage = true; M.fir.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); }; M.fir.customProgramCacheKey = () => 'fir'; });
   M.railGlass = phys({ color: 0xbfe0d8, roughness: 0.06, transparent: true, opacity: 0.12, envMapIntensity: 1.2, depthWrite: false }); M.shopGlass = phys({ color: 0xe6f0f0, roughness: 0.03, transparent: true, opacity: 0.1, envMapIntensity: 1.6, depthWrite: false }); M.skyGlass = phys({ color: 0x4a5a70, roughness: 0.25, transparent: true, opacity: 0.34, emissive: 0x18243a, emissiveIntensity: 1, depthWrite: false });

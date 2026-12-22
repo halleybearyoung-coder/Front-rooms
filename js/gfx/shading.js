@@ -58,4 +58,7 @@ export const GRADES = {
   2: { lo: [-0.006, 0.008, 0.016], hi: [1.05, 1.02, 0.9], sat: 0.88, con: 0.2 },    // sodium in the rain
   3: { lo: [0.002, 0.007, 0.012], hi: [1.07, 1.0, 0.9], sat: 0.98, con: 0.2 },      // old carpet and pool water
   4: { lo: [0.006, -0.001, 0.02], hi: [1.04, 0.99, 1.0], sat: 1.06, con: 0.2 },     // neon after closing
+  5: { lo: [-0.004, 0.006, 0.02], hi: [1.03, 1.0, 0.95], sat: 1.04, con: 0.2 },     // deep water, brass, one warm lamp
+  6: { lo: [-0.004, 0.0, 0.014], hi: [1.05, 0.995, 0.92], sat: 1.07, con: 0.2 },     // fairground bulbs over black water
+  7: { lo: [-0.006, 0.006, 0.012], hi: [0.97, 1.02, 0.98], sat: 0.92, con: 0.24 },     // storm light, and four red lanterns
 };

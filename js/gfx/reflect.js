@@ -1,6 +1,7 @@
 // Planar reflections for anything flat and shiny: wet asphalt, polished boards, tiles, water.
 // One mirrored render per frame at reduced resolution; each surface's own shader decides how blurry it looks.
 import * as THREE from 'three';
+import { lowDetail } from './cull.js';
 
 export const reflUniforms = () => ({ tRefl: { value: null }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 } });
 
@@ -20,7 +21,7 @@ export class Reflector {
     // tilt the near plane on to the mirror itself, so nothing below it (a pool, a kerb's foundations) leaks into the picture
     { const pm = c.projectionMatrix.elements, pl = this.pl.set(this.up.set(0, 1, 0), -(planeY - 0.015)).applyMatrix4(c.matrixWorldInverse), k = this.k.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), q = this.q.set((Math.sign(k.x) + pm[8]) / pm[0], (Math.sign(k.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]); k.multiplyScalar(2 / k.dot(q)); pm[2] = k.x; pm[6] = k.y; pm[10] = k.z + 1; pm[14] = k.w; }
     const vis = hide.map((o) => o.visible), sa = renderer.shadowMap.autoUpdate, tgt = renderer.getRenderTarget(); hide.forEach((o) => { o.visible = false; });
-    u.reflOn.value = 0; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tgt); renderer.shadowMap.autoUpdate = sa;
+    u.reflOn.value = 0; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(this.rt); renderer.clear(); lowDetail(true); renderer.render(scene, c); lowDetail(false); renderer.setRenderTarget(tgt); renderer.shadowMap.autoUpdate = sa;
     hide.forEach((o, i) => { o.visible = vis[i]; }); u.tRefl.value = this.rt.texture; u.reflOn.value = 1;
   }
 }

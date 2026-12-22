@@ -25,7 +25,7 @@ vec2 ripples(vec2 p, float t){
   return sum;
 }`;
 
-function wetGround(shared, { map = null, normalMap = null, paint = null } = {}) {
+export function wetGround(shared, { map = null, normalMap = null, paint = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: paint || map, normalMap, normalScale: n2(0.9), roughness: 0.8, metalness: 0, transparent: !!paint, depthWrite: !paint });
   if (paint) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
   m.onBeforeCompile = (sh) => {

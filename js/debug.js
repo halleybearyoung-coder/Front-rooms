@@ -12,6 +12,11 @@ export function installDebug({ director, player, gfx, ui, game, stages, start, g
   W.use = (id) => get().level.hits.find((h) => h.userData.inter.id === id).userData.inter.use();
   W.settle = async () => { await W.__advance(0.4); for (let n = 0; n < 60 && (director.active || get().level.inspecting || director.handback > 0); n++) { const I = get().level.inspecting; if (I && I.t > 0.5) W.keyp('KeyE'); if (director.active) director.skip(); await W.__advance(0.6, 1 / 15); await rest(5); } };
   W.bench = async (n = 30) => { const r = gfx.renderer, gl = r.getContext(), px = new Uint8Array(4); await W.__advance(0.2); const t0 = performance.now(); for (let i = 0; i < n; i++) { await W.__advance(1 / 60, 1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } const ms = (performance.now() - t0) / n; r.info.autoReset = false; r.info.reset(); await W.__advance(1 / 60, 1 / 60); const i = r.info.render, o = { ms: +ms.toFixed(1), calls: i.calls, tris: i.triangles }; r.info.autoReset = true; return o; };
+  // does culling ever change the picture? Draws the same view with and without it and counts the pixels that differ
+  W.cullDiff = (x, y, z, yaw, pitch = 0) => {
+    const c = gfx.camera, st = stages[game.levelNo], gl = gfx.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, L = st.W.lights, grab = (on) => { gfx.cull.on = on; for (let i = 0; i < 2; i++) gfx.render(0, 7.7); const b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+    c.position.set(x, y, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(); if (L.snap) L.snap(c.position); L.update(0.016, 7.7, c); const a = grab(false), b = grab(true); let n = 0, sx = 0, sy = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 45) { n++; sx += (i / 4) % w; sy += h - Math.floor(i / 4 / w); } gfx.cull.on = true; return { pct: +((100 * n) / (w * h)).toFixed(3), at: n ? [Math.round(sx / n), Math.round(sy / n)] : null, hid: gfx.cull.stat.hidden, of: gfx.cull.stat.units, ms: +gfx.cull.stat.ms.toFixed(2) };
+  };
   // rough GPU memory per level, in MB
   W.mem = () => {
     const out = {}, bpp = (t) => (t.type === 1016 ? 8 : t.type === 1015 ? 16 : 4), P = gfx.renderer.properties;

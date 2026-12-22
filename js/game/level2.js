@@ -295,7 +295,7 @@ export class Level2 extends LevelBase {
   }
   usePhone() {
     const A = this.g.audio, at = this.P.payphone;
-    if (this.ringing) { this.ringing(); this.ringing = null; A.click(at); A.whisper(at); this.say('Your own voice, a long way away: <i>"…two seconds. That\'s all you get. Then you run for the light."</i>', 6500); return; }
+    if (this.ringing) { this.ringing(); this.ringing = null; A.click(at); A.say('self', 'two seconds. that\'s all you get. then you run for the light.', { pos: at, gain: 1, ref: 1.6, rev: 0.15 }); this.say('Your own voice, a long way away: <i>"…two seconds. That\'s all you get. Then you run for the light."</i>', 6500); return; }
     A.click(at); this.say('No dial tone. Rain, and someone breathing in time with you.');
   }
 
@@ -401,6 +401,7 @@ export class Level2 extends LevelBase {
     const A = this.g.audio, at = V(w.pos.x, 2.1, w.pos.z); this.g.player.shake = 1.1; this.glitchBase = 0.8; A.scream(at, 0.55); A.stinger(0.3); A.tension(1); this.woke = (this.woke || 0) + 1;
     this.say(why === 'touch' ? 'Too close. RUN.' : this.woke < 3 ? 'It saw you looking. RUN — get under a lamp!' : 'RUN.', 2600); if (this.focus && this.focus.kind === 'read') this.leaveFocus();
   }
+  danger() { const h = this.watchers.hunting; return h ? (h.state === 'held' ? 0.6 : 1) : Math.min(0.5, this.watchers.stare || 0); }
   onHeld(w) { this.g.audio.whisper(V(w.pos.x, 2, w.pos.z)); if (!this.toldHeld) { this.toldHeld = true; this.say('It stops at the edge of the light. Stay here. Don\'t move.', 3400); } }
   onGaveUp(w) { const at = V(w.pos.x, 1.5, w.pos.z); this.g.audio.poof(at); this.g.audio.whisper(at); this.g.audio.tension(0.15); if (!this.toldGone) { this.toldGone = true; this.say('Gone. Back to where it was standing, probably.', 3000); } }
   async die(w) {
@@ -575,7 +576,7 @@ export class Level2 extends LevelBase {
         this.wipers.forEach((p) => { p.rotation.z = -1.05 + 1.15 * (0.5 - 0.5 * Math.cos(k * T * 5.2)); }); this.drawMirror(Math.max(0, (u - 0.72) / 0.28));
       }, 'linear');
       this.drawMirror(1); d.sub('Don\'t look in the mirror.', 2.6); d.task(1.4, (k) => { d.fov = 68 - 26 * k; }, 'sine'); const m = cp.localToWorld(V(0.02, 1.34, 0.483)), l0 = d.look.clone(); await d.task(1.4, (k) => d.look.copy(l0).lerp(m, k), 'inOut'); await d.wait(0.9); A.stinger(0.3); d.glitch(1, 0.8); film.fade.value = 1; A.engine(false);
-      await d.wait(0.6); g.ui.titlecard('LEVEL 2 COMPLETE', 'THE FRONT ROOMS CONTINUE'); await d.wait(3.4); g.ui.titlecard(null);
+      await d.wait(0.6); g.ui.titlecard('LEVEL 2 COMPLETE', 'YOU ARE STILL IN THE ABANDONED'); await d.wait(3.4); g.ui.titlecard(null);
     }, { skippable: true });
     A.engine(false); A.tension(0); key.intensity = 0; film.fade.value = 1; cp.removeFromParent(); g.ui.titlecard(null);
   }

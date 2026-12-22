@@ -43,7 +43,6 @@ export class Director {
     for (const t of this.tasks) { t.onUpdate && t.onUpdate(1); t.resolve(); }
     this.tasks = [];
     this.audio.stopSpeech && this.audio.stopSpeech();
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
 
   // ------------------------------------------------------------ camera

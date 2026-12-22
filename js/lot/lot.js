@@ -153,8 +153,8 @@ function storefront({ b, M, scene }, P, solid) {
   for (const x of [-6.5, -2.2, 2.1, 6.42]) box(M.galv, x, x + 0.08, 0.55, 3.3, z - 0.14, z - 0.04); box(M.galv, -6.5, 6.5, 0.55, 0.63, z - 0.14, z - 0.02); box(M.galv, -6.5, 6.5, 3.22, 3.3, z - 0.14, z - 0.04);
 
   // neon
-  const text = 'FRONT ROOMS';
-  P.neonTex = { dead: neonSign(text, '00000000000'), half: neonSign(text, '10110011010'), full: neonSign(text, '11111011111') };
+  const text = 'THE ABANDONED';
+  P.neonTex = { dead: neonSign(text, '0000000000000'), half: neonSign(text, '1011100110101'), full: neonSign(text, '1111111011111') };
   P.neonMat = new THREE.MeshBasicMaterial({ map: P.neonTex.dead, color: new THREE.Color(1, 1, 1) });
   box(M.carBlack, -5.3, 5.3, 4.02, 5.45, z, z + 0.24);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 1.32), P.neonMat); sign.position.set(0, 4.74, z + 0.25); scene.add(sign);

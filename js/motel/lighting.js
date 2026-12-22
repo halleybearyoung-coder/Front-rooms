@@ -14,7 +14,7 @@ export class MotelLighting {
     this.pool = new THREE.PointLight(0x4af0e0, 0, 15, 1.5); this.pool.position.set(9.8, 0.75, -24.5); scene.add(this.pool); this.poolLevel = 1;
     this.sign = new THREE.PointLight(0xff4a7a, 0, 26, 1.4); this.sign.position.copy(P.signPos).add(new THREE.Vector3(0, -0.6, 1.2)); scene.add(this.sign);
     const spot = (c, dist, ang, pen, near) => { const s = new THREE.SpotLight(c, 0, dist, ang, pen, 1.7); s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = near; s.shadow.camera.far = dist; s.shadow.bias = -0.0003; s.shadow.normalBias = 0.02; scene.add(s, s.target); return s; };
-    this.torch = spot(0xfff0d8, 18, 0.46, 0.55, 0.08); this.torch.map = this.cookie = flashlightCookie(); this.torchPower = 15; this.cart = spot(0xffe2b0, 13, 0.62, 0.7, 0.12); this.cartLevel = 0;
+    this.torch = spot(0xfff0d8, 18, 0.46, 0.55, 0.08); this.torch.map = this.cookie = flashlightCookie(); this.torchPower = 34; this.cart = spot(0xffe2b0, 13, 0.62, 0.7, 0.12); this.cartLevel = 0;
     this.key = new THREE.SpotLight(0xffe9c4, 0, 20, 0.6, 0.6, 1.5); scene.add(this.key, this.key.target); this.remoteTorches = []; for (let i = 0; i < 3; i++) { const r = new THREE.SpotLight(0xfff0d8, 0, 14, 0.42, 0.6, 1.8); scene.add(r, r.target); this.remoteTorches.push(r); }
     this.glow = this.fix.map((f) => glowSprite(scene, f.pos, f.color, 1.7 * f.size));
   }

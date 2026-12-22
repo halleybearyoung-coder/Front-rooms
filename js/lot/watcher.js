@@ -117,7 +117,7 @@ export class WatcherModel {
             float wv = vn3(vLP*210.0) - 0.5; normal = normalize(normal - (viewMatrix*vec4(cx + wv*0.12, wv*0.1, cz, 0.0)).xyz*1.7); }` : ''}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           ${hem ? 'diffuseColor.rgb *= 0.35 + 1.1*vn3(vLP*vec3(9.0,1.6,9.0) + 4.0);' : ''}`)
-        .replace('#include <opaque_fragment>', `float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0); outgoingLight += vec3(0.05,0.06,0.075)*rim*${hem ? '0.35' : '0.2'};\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `float rim = pow(max(0.0, 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.0); outgoingLight += vec3(0.05,0.06,0.075)*rim*${hem ? '0.35' : '0.2'};\n#include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => `fray${hem ? 1 : 0}`;
     return m;

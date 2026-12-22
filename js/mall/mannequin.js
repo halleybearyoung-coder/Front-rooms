@@ -28,6 +28,8 @@ function nets(f, lo, hi, h) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
 
+export { smin, smax, cap, ell, vn, nets };
+
 // ------------------------------------------------------------------ the body, standing straight, facing +z, 1.84 m
 const B = { root: 0, spine: 1, head: 2, sL: 3, sR: 4, eL: 5, eR: 6, wL: 7, wR: 8, hL: 9, hR: 10, kL: 11, kR: 12 };
 const PIV = [[0, 0.98, 0], [0, 1.085, 0], [0, 1.555, 0], [-0.196, 1.462, -0.005], [0.196, 1.462, -0.005], [-0.226, 1.2, -0.008], [0.226, 1.2, -0.008], [-0.241, 0.952, 0.014], [0.241, 0.952, 0.014], [-0.088, 0.925, 0], [0.088, 0.925, 0], [-0.095, 0.522, 0.004], [0.095, 0.522, 0.004]], PAR = [-1, 0, 1, 1, 1, 3, 4, 5, 6, 0, 0, 9, 10];

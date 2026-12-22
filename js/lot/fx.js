@@ -30,7 +30,7 @@ export class LotFX {
         float n(vec2 x){ vec2 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+11.; a*=.5; } return s; }
         void main(){ float y = max(vP.y, 0.0); vec2 uv = vP.xz/(y+0.16); float c = fb(uv*1.1 + vec2(uT*0.012, uT*0.005)); float d = fb(uv*2.6 - uT*0.01);
-          vec3 low = vec3(0.034,0.036,0.043), hi = vec3(0.010,0.012,0.018); vec3 col = mix(low, hi, pow(y,0.4)); col += vec3(0.030,0.021,0.013)*smoothstep(0.42,0.75,c)*(1.0-y*0.7)*(0.6+d);
+          vec3 low = vec3(0.034,0.036,0.043), hi = vec3(0.010,0.012,0.018); vec3 col = mix(low, hi, pow(max(y,0.0),0.4)); col += vec3(0.030,0.021,0.013)*smoothstep(0.42,0.75,c)*(1.0-y*0.7)*(0.6+d);
           col += bolt*vec3(0.55,0.62,0.85)*(0.12 + smoothstep(0.35,0.8,c)*exp(-length(vP.xz-vec2(0.55,-0.75))*1.6)*2.4); gl_FragColor = vec4(col,1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

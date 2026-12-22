@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>The Front Rooms</title>
+  <title>The Abandoned</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=VT323&family=Special+Elite&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
@@ -48,6 +48,7 @@
     <div id="stare"></div>
     <div id="noise" class="off"><span>NOISE</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div id="crosshair"></div>
+    <div id="ammo"></div>
     <div id="prompt"></div>
     <div id="objective"><div class="label">LEVEL 1 · THE FRONT ROOM</div><div class="text"></div></div>
     <div id="notes" class="hidden"></div>
@@ -75,7 +76,7 @@
   <!-- loading -->
   <div id="loading" class="overlay">
     <div class="load-inner">
-      <div class="load-title">THE FRONT ROOMS</div>
+      <div class="load-title">THE ABANDONED</div>
       <div class="load-bar"><div id="load-fill"></div></div>
       <div id="load-text">REWINDING TAPE…</div>
     </div>
@@ -90,17 +91,20 @@
   <!-- main menu, drawn over the live house -->
   <div id="menu" class="overlay hidden">
     <div class="menu-left">
-      <h1 class="title" data-text="THE FRONT ROOMS">THE FRONT ROOMS</h1>
+      <h1 class="title" data-text="THE ABANDONED">THE ABANDONED</h1>
       <div class="tagline" id="tagline">level one · <i>the front room</i></div>
       <div class="levels">
         <button id="lvl1" class="lvl"><span class="n">LEVEL 1</span><span class="t">The Front Room</span><span class="d">no monsters</span></button>
         <button id="lvl2" class="lvl"><span class="n">LEVEL 2</span><span class="t">The Parking Lot</span><span class="d">the Watchers</span></button>
         <button id="lvl3" class="lvl"><span class="n">LEVEL 3</span><span class="t">The Motel</span><span class="d">the Housekeeper</span></button>
         <button id="lvl4" class="lvl"><span class="n">LEVEL 4</span><span class="t">The Mall</span><span class="d">the Mannequins</span></button>
+        <button id="lvl5" class="lvl"><span class="n">LEVEL 5</span><span class="t">The Aquarium</span><span class="d">the Diver</span></button>
+        <button id="lvl6" class="lvl"><span class="n">LEVEL 6</span><span class="t">The Pier</span><span class="d">you find a gun</span></button>
+        <button id="lvl7" class="lvl"><span class="n">LEVEL 7 · NEW</span><span class="t">Low Tide</span><span class="d">you find a knife</span></button>
       </div>
       <div class="field"><label>NAME</label><input id="name" maxlength="14" placeholder="your name" autocomplete="off" /></div>
       <button id="btn-continue" class="btn primary hidden">▶ CONTINUE</button>
-      <button id="btn-solo" class="btn primary">▶ PLAY SOLO</button>
+      <div class="row two"><button id="btn-solo" class="btn primary">▶ PLAY SOLO</button><button id="btn-index" class="btn primary index">INDEX <small>entities · level teasers</small></button></div>
       <div class="coop">
         <div class="coop-head">CO-OP <span id="net-status">connecting…</span></div>
         <div class="row"><button id="btn-host" class="btn">HOST A ROOM</button></div>
@@ -120,6 +124,9 @@
       <div class="foot" id="foot">headphones recommended</div>
     </div>
   </div>
+
+  <!-- the index: entities and level teasers (js/codex.js) -->
+  <div id="index" class="overlay hidden"></div>
 
   <!-- lobby -->
   <div id="lobby" class="overlay hidden">

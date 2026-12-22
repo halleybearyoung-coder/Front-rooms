@@ -16,7 +16,7 @@ export async function buildWorld(gfx, progress) {
   const M = await makeMaterials((label) => progress(label));
   // waxed boards in the foyer and dining room mirror the room
   const ru = reflUniforms(), refl = new Reflector(ru); glossy(M.floorWood, ru, { gloss: 1.25, blur: 0.5, base: 0.1 }); glossy(M.floorWood2, ru, { gloss: 1.25, blur: 0.45, base: 0.1 }); M.floorWood.envMapIntensity = M.floorWood2.envMapIntensity = 0.5;
-  const ctx = { scene, M, b: new Batcher(), colliders: [], glassPanes: [], quality: gfx.q };
+  const ctx = { scene, M, b: new Batcher((x, z) => (x < 3 ? 'l' : z > -1 ? 'f' : 'd')), colliders: [], glassPanes: [], quality: gfx.q };
   progress('house');
   buildHouse(ctx);
   progress('furniture');

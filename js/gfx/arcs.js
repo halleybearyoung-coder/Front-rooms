@@ -12,7 +12,7 @@ export class Arcs {
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: 'attribute float edge; varying float vE; void main(){ vE = edge; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'varying float vE; void main(){ float c = max(0.0, 1.0-abs(vE)); vec3 col = vec3(0.4,1.2,4.6)*pow(c,1.7) + vec3(4.0,6.5,11.0)*pow(c,6.0); gl_FragColor = vec4(col,1.0); }',
+      fragmentShader: 'varying float vE; void main(){ float c = max(0.0, 1.0-abs(vE)); vec3 col = vec3(0.4,1.2,4.6)*pow(max(c,0.0),1.7) + vec3(4.0,6.5,11.0)*pow(max(c,0.0),6.0); gl_FragColor = vec4(col,1.0); }',
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.userData.noAO = true; this.mesh.visible = false; scene.add(this.mesh);
   }

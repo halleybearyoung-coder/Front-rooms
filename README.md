@@ -1,13 +1,18 @@
-# THE FRONT ROOMS
+# THE ABANDONED
 
-A first-person escape room built with three.js. Small horror. Play solo, or co-op over Firebase.
+A first-person escape room built with three.js. Small horror. Play solo, or co-op over Firebase. (It used to be called The Front Rooms.)
+
+You lean on the wrong wall in your own hallway, fall through it, and wake up on somebody else's couch.
 
 - **Level 1: The Front Room.** A house that is wrong. No monsters.
 - **Level 2: The Parking Lot.** An abandoned lot in the rain, and the first entities: **the Watchers**. Don't stare.
 - **Level 3: The Motel.** A lobby, a long corridor, a pool with a front door at the bottom of it, and **the Housekeeper**. Don't make a sound.
 - **Level 4: The Mall.** After hours, at Christmas, with snow coming through the roof, and **the Mannequins**. Don't look away.
+- **Level 5: The Aquarium.** Glass, dark water, and **the Diver**. He can only see light.
+- **Level 6: The Pier.** A funfair at the end of the season, **the Prizes** and **the Barker**. This time there is a gun, and you keep it.
+- **Level 7: Low Tide.** The same pier hours later, in a storm. A knife, ten hearts, four ropes and one lifeboat.
 
-Any level can be picked in the menu; finishing one also leads into the next. (The earlier 3-level prototype is kept in `legacy/`.)
+Any level can be picked in the menu; finishing one also leads into the next. The plan is ten levels; eight to ten aren't made yet. (The earlier 3-level prototype is kept in `legacy/`.)
 
 ## Run it
 
@@ -21,8 +26,8 @@ adds the console helpers in `js/debug.js` (`start`, `shot`, `view`, `goto`, `ben
 
 **Slow laptop?** Press **CHROMEBOOK MODE** in the menu (or set GRAPHICS to XLOW). It is switched on automatically on ChromeOS.
 
-Controls: mouse look (or ← → to turn) · WASD move · Shift run · C crouch · E or click to interact · F flashlight · R key fob (Level 2) · H hint (press again for more) ·
-N notes · T chat (co-op) · Esc pause · Space/Enter skips a cutscene. In close-ups (clock, music box, keypad, breakers, pay station, suitcase, valves, claw machine) the panel on the right lists the keys.
+Controls: mouse look (or ← → to turn) · WASD move · Shift run · C crouch · E or click to interact · F flashlight · R key fob (Level 2) · **with the gun:** left click shoot, right click aim, R reload, G put away or take out · **with the knife:** left click or V to slash · H hint (press again for more) ·
+N notes · T chat (co-op) · Esc pause · Space/Enter skips a cutscene. In close-ups (clock, music box, keypad, breakers, pay station, suitcase, valves, claw machine, feeding console) the panel on the right lists the keys.
 If the browser refuses to capture the mouse (embedded panes and iframes do), the game switches to
 hold-and-drag to look; a quick click still interacts.
 
@@ -31,7 +36,15 @@ the list; close-ups show the clue they need.
 
 **Saves.** Solo runs save as you go. The menu shows **CONTINUE** with the level and your time. Finishing a level clears the save.
 
-**Dev panel.** Press **` ** (backquote) in a level, or DEV in the pause menu, and enter the password. It can teleport, give items, pause the
+**Index.** INDEX in the menu lists every entity as a model you can turn, with how it finds you, how to live and what a gun does to it, and plays a short
+teaser for each level.
+
+**The gun.** You find a revolver in Level 6. From then on it is yours on every level, also when you go back and replay the old ones, and it is meant to last until Level 10.
+It only works on weak things. The Prizes die, the Barker stops for a moment, and everything on the earlier levels ignores it, or hears it, or sees the flash.
+
+**The knife.** You find it in Level 7 and keep it, like the gun. It works on the pier levels, where there is something to cut. It makes no noise, and the gun does.
+
+**Dev panel.** Press the backquote key (above Tab) in a level, or DEV in the pause menu, and enter the password. It can teleport, give items, lend you the gun, pause the
 entities, stop you dying, fly through walls, change speed and brightness, skip a step, finish a level, jump to any level and show the answers.
 The page only keeps a salted hash of the password, but everything runs in the browser, so treat it as a lock against casual players. Any run that
 opened the panel is marked as a dev run and never posted to the leaderboard. In co-op, pausing the entities applies to everyone.
@@ -116,6 +129,49 @@ Seeded: where the token is, where the keys lie in the claw machine, and the shop
 6. Type the four numbers, in camera order, on the keypad beside the shutter.
 7. Take the **front door key** from the man in the armchair, and go through the front door.
 
+## Level 5: the aquarium
+
+**The Diver** is blind to everything except light.
+
+- Turn your torch **off** (F) when he is near. With it on he can see you right across a hall. In the dark he only notices you moving close by; crouch and he has to be almost on top of you.
+- The lit tanks are bright enough to walk by.
+- Viewing lights on the walls can be wound up. He goes to look at them, so light one in the room you *don't* want to be in.
+- If he catches you, puzzle progress is kept.
+
+Seeded: the feeding order.
+
+1. The staff door is locked. The **staff key** is in the touch pool in the Great Hall. Taking it wakes him up.
+2. Go in through a staff door, find the pump room and turn the big flywheel until the pumps catch.
+3. Read the **feeding board** in the keeper's office. It is written down for you.
+4. Press the animals in that order on the console in front of the big window.
+5. The dive room is open now. The **winch handle** is on the cleaner's trolley in the glass tunnel.
+6. Fit it, wind the bell down, and get in before he reaches you.
+
+## Level 6: the pier
+
+- **The Prizes** are straw dolls that climb down off their hooks. Two bullets, or one in the head. You can shoot them while they still hang there.
+- **The Barker** hears shots. A bullet only stops him for a moment. He is on stilts, so he can't get into the big top or the generator hut.
+- You have three hearts, and they come back if you stay out of trouble. Puzzle progress is kept if you die.
+- There are cartridges in both stalls, and they never run out.
+
+1. Take the **revolver** from the shooting gallery, the only light still on.
+2. Shoot the padlock off the generator hut.
+3. Three pulls on the cord. The season starts again.
+4. In the big top, shoot the red balloon with the **ride key** under it.
+5. Use the key in the control booth. The red car has to come all the way round the big wheel.
+6. Hold out, then get in.
+
+## Level 7: low tide
+
+- You have **ten hearts**. They don't grow back, but each toffee apple gives you three, and there are five.
+- **The Prizes** have got down off their hooks, and climb up over the rail.
+- **The Barker** hangs on three strings. One hit from him costs three hearts and throws you.
+
+1. Pull the **knife** out of the case in the shooting gallery, the only light still on.
+2. Four ropes hold up a lifeboat. Each is tied to an iron post with a **red lantern**. Slash each one three times, or press E.
+3. Cutting the first rope brings the Barker back. A bullet, or three slashes at his stilts, brings him down. Cut one string while he is bent over. Do it three times. He still can't get into the big top or the generator hut.
+4. Get in the boat, at the left-hand rail near the big wheel.
+
 ## Graphics
 
 - Every texture is procedural: damask wallpaper, carpet, hardwood, brick, popcorn ceiling, upholstery and siding, each with a
@@ -133,15 +189,23 @@ Seeded: where the token is, where the keys lie in the claw machine, and the shop
 - The mall: polished terrazzo with planar reflections, a glass roof with one bay missing and snow falling through it, a six-metre tree made of two thousand
   instanced sprays, neon that wakes up one shop at a time, a working fountain, ten arcade screens, and four security cameras that really film the building.
   The mannequins are sculpted as blended volumes and meshed at load time, then posed with a skeleton.
+- The aquarium: water with caustics, light shafts and distance haze, shoals that school in the shader, glowing jellyfish, sculpted coral and kelp,
+  a copper diving dress with a working lamp, and something larger behind the glass.
+- The pier: a wet deck with planar reflections, a moonlit sea, well over a thousand fairground bulbs that come on in a wave, a turning carousel with sculpted horses, a big wheel that carries you,
+  sackcloth dolls that move on twos like stop motion, and a revolver with a turning cylinder, muzzle flash, smoke, bullet holes and ejected brass.
+- The storm: rain that lights up in the torch beam, lightning, lanterns, and ropes you can follow over the roofs to the boat.
+- Occlusion culling: anything outside the view, or completely behind walls, isn't drawn (`js/gfx/cull.js`). Its shadow still is. Far-away coral, horses and dolls use simpler models.
+- Light scatters in the air: lamps and torches make volumetric halos on MEDIUM and up.
 - Everywhere: contact-hardening soft shadows, fine surface wear close up, a colour grade per level, light motion blur, multisampled edges, planar reflections on polished floors, a gloved hand holding the torch, raindrops on the lens outdoors, halation and a light
   sharpen in the film pass, and hooded raincoat characters with a walk cycle in co-op.
-- Cutscenes: intro (outside → through the window → waking on the couch), TV push-in, the thirteen chimes, power-on,
-  the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out; in Level 4 the way in through the roof, the first one moving, the lights coming back, the shutter, being sold, and closing time. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
+- Cutscenes: falling through the wall and waking on the couch, TV push-in, the thirteen chimes, power-on,
+  the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out; in Level 4 the way in through the roof, the first one moving, the lights coming back, the shutter, being sold, and closing time; in Level 5 the way in, the case opening, the eye, being caught, and the dive; in Level 6 the pier at night, the dolls waking, the lights coming on, the wheel, both deaths, and the ride out. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
 - Batched static geometry keeps draw calls low. Graphics presets are XLOW / LOW / MEDIUM / HIGH / ULTRA (menu or pause).
 - XLOW (Chromebook mode) draws at about half resolution straight to the screen: no post-processing, reflections or normal maps, simple lighting,
   quarter-size textures and far fewer triangles.
 - The first run picks a preset from the graphics chip. If frames get slow, the game draws fewer pixels, and then drops a preset if nobody has chosen one.
-- All audio is synthesised with WebAudio, with HRTF positioning; the phone voice uses the browser's speech synthesis.
+- All audio is synthesised, with no recordings. Sounds are rendered in a background worker and placed in 3D; each place has its own echo, walls muffle what is behind them, and the music tightens when something is after you.
+- The voices are the game's own: a small speech synthesiser (`js/game/voice.js`) with a different voice for the caller, the Housekeeper, the Barker, the Prizes, Zora and the rest.
 
 ## Staying up
 
@@ -154,11 +218,11 @@ Seeded: where the token is, where the keys lie in the claw machine, and the shop
 
 ## Multiplayer (Firebase)
 
-- Firebase project **The Front Rooms** (`tug0fwar`), free Spark plan.
+- Firebase project `tug0fwar` (still listed as The Front Rooms in the Firebase console), free Spark plan.
 - Realtime Database `tug0fwar-default-rtdb` (us-central1), with the rules in `database.rules.json`, plus Anonymous Authentication.
 - Layout: `rooms/{CODE}/meta|state|players|chat`, plus `leaderboard`.
 - Host a room, then share the 4-letter code (or `?room=CODE`). Items, doors, power, the clock and the lights are shared, and everyone sees
-  the same Watcher chase, the same Housekeeper, who hears all of you, and the same Mannequins, which any of you can hold still. The host moves the room on to the next level.
+  the same Watcher chase, the same Housekeeper, who hears all of you, the same Mannequins, which any of you can hold still, the same Diver, and the same Prizes, which any of you can shoot. Everybody gets a gun. The host moves the room on to the next level.
   Other players show up as figures with name tags and their own flashlights. Up to 6 players.
 
 ## Deploy (optional)
@@ -175,6 +239,12 @@ npx firebase-tools deploy --only hosting,database
 - `js/lot/`: everything in the parking lot: materials, layout, cars, the Watcher model, lighting, rain and reflections
 - `js/motel/`: everything in the motel: textures, materials and water, layout, zones, the Housekeeper model, lighting, steam and weather
 - `js/mall/`: everything in the mall: textures, materials, layout, the Mannequin model, lighting circuits, snow, fountain, screens and cameras
+- `js/aqua/`: everything in the aquarium: water and sea life, materials, layout, the Diver model, lighting
+- `js/pier/`: everything on the pier: materials, layout, the doll and Barker models, lighting, sea, bulbs and weather
+- `js/intro/noclip.js`: the opening, where you fall through the wall
+- `js/codex.js`, `js/teasers.js`: the index and the level teasers
+- `js/gfx/air.js`, `js/gfx/hand.js`: light scattering in the air, and the gloved hands
+- `js/dev.js`: the dev panel
 - `js/safety.js`: saves, freeing memory, recovering from a lost GPU, easing off the resolution
-- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `level1.js` to `level4.js`, `watchers.js`, `keeper.js` and `dummies.js` (how the entities behave), co-op avatars
+- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `level1.js` to `level7.js`, `watchers.js`, `keeper.js`, `dummies.js`, `diver.js` and `prizes.js` (how the entities behave), `gun.js`, `knife.js`, `voice.js` (speech), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
 - `js/net.js`, `js/firebase-config.js`: Firebase rooms and sync

@@ -26,7 +26,7 @@ export class LotLighting {
     // the light behind the arrival door; later, the car's headlights
     this.key = new THREE.SpotLight(0xffe9c4, 0, 34, 0.62, 0.5, 1.5); this.key.castShadow = true; this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.camera.near = 0.15; this.key.shadow.camera.far = 34; this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.03; this.key.shadow.autoUpdate = false; scene.add(this.key, this.key.target);
     const fl = (this.torch = new THREE.SpotLight(0xfff0d8, 0, 26, 0.46, 0.55, 1.8)); fl.castShadow = true; fl.shadow.mapSize.set(1024, 1024); fl.shadow.camera.near = 0.08; fl.shadow.camera.far = 24; fl.shadow.bias = -0.0002; fl.shadow.normalBias = 0.02; fl.map = this.cookie = flashlightCookie(); scene.add(fl, fl.target);
-    this.torchPower = 34;
+    this.torchPower = 62;
     this.remoteTorches = []; for (let i = 0; i < 3; i++) { const r = new THREE.SpotLight(0xfff0d8, 0, 18, 0.42, 0.6, 1.8); scene.add(r, r.target); this.remoteTorches.push(r); }
     this.neonLevel = 0;
   }

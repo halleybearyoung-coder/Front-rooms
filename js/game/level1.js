@@ -9,6 +9,7 @@ import { mulberry, STAIRS } from '../world/house.js';
 import { glowTexture, SYMBOLS } from '../world/fx.js';
 import { flashlightModel, fuseModel, keyModel } from '../world/props.js';
 import { rbox, mesh } from '../gfx/builder.js';
+import { NoClip } from '../intro/noclip.js';
 import { LevelBase } from './levelbase.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -83,7 +84,7 @@ export class Level1 extends LevelBase {
     this.hit('clock', V(2.66, 1.3, -0.45), V(0.3, 2.0, 0.52), () => this.clockLabel(), () => this.useClock());
     this.hit('fireplace', V(-6.3, 0.5, 0), V(0.5, 1.0, 1.0), () => 'Look at the fire', () => this.say('The embers are still warm. Nobody lit this. Nobody has been here for years.'));
     this.hit('mirror', V(-6.45, 1.86, 0), V(0.06, 0.8, 1.0), () => 'Look in the mirror', () => this.say(this.S.lightsOutSeen ? 'In the dark, the mirror is brighter than the room.' : 'You look tired. Your reflection takes a moment too long to blink back.'));
-    this.hit('shelf', V(1.4, 1.0, -3.62), V(1.6, 2.0, 0.4), () => 'Look at the books', () => this.say('Every book on the shelf has the same title. THE FRONT ROOMS. The pages are blank.'));
+    this.hit('shelf', V(1.4, 1.0, -3.62), V(1.6, 2.0, 0.4), () => 'Look at the books', () => this.say('Every book on the shelf has the same title. THE ABANDONED. The pages are blank.'));
     this.hit('armchair', V(-5.15, 0.6, -1.7), V(0.9, 1.0, 0.9), () => 'Touch the armchair', () => this.say('The cushion is still warm.'));
     this.hit('lamp', V(-3.55, 1.6, 1.95), V(0.5, 0.4, 0.5), () => 'Lamp', () => this.say('A lamp on a different circuit to the rest of the house. It flickers when you look at it.'));
     for (const [x0, x1] of [[-5.3, -3.5], [-0.6, 1.2]]) this.hit('window', V((x0 + x1) / 2, 1.55, 3.92), V(x1 - x0, 1.45, 0.2), () => 'Look outside', () => this.lookOutside());
@@ -694,48 +695,19 @@ export class Level1 extends LevelBase {
 
   // ===================================================================== cutscenes
   async intro() {
-    const D = this.g.director, ui = this.g.ui, A = this.g.audio, P = this.P;
-    const glow = this.g.gfx.film.uniforms.glitch;
+    const g = this.g, D = g.director, ui = g.ui, A = g.audio, film = g.gfx.film.uniforms, fall = new NoClip(g);
+    film.fade.value = 1; ui.vhs('on'); ui.vhsText('PLAY ▶'); await fall.warm();
     await D.play(async (d) => {
-      d.fov = 55;
-      ui.eyes('open');
-      ui.vhsText('PLAY ▶');
-      d.setShot(V(-0.2, 1.7, 9.5), V(0.3, 1.5, 4));
-      d.fade(1, 0.001);
-      await d.wait(0.6);
-      glow.value = 1.0;
-      d.glitch(1, 1.6);
-      d.fade(0, 2.2);
-      d.type('DECEMBER 16, 1996 · 3:33 AM', 1.6, 0.05);
-      await d.move({ path: [V(-0.2, 1.7, 9.5), V(0.1, 1.72, 7.0), V(0.3, 1.76, 4.6)], look: [V(0.3, 1.6, 4), V(0.3, 1.5, 2)], dur: 6.5, ez: 'inOut' });
-      ui.titlecard('THE FRONT ROOMS', 'LEVEL ONE');
-      await d.move({ path: [V(0.3, 1.76, 4.6), V(0.28, 1.76, 3.2), V(-0.6, 1.9, 1.0), V(-2.6, 2.0, -0.6)], look: [V(-0.5, 1.4, 0), V(-2, 1.0, -2), V(-2, 0.7, -3.6)], dur: 7, ez: 'inOut', fov: 50 });
-      ui.titlecard(null);
-      d.dof(1.3, 0.006, 0.012);
-      await d.move({ path: [V(-2.6, 2.0, -0.6), V(-2.1, 1.25, -2.2)], look: [V(-2, 0.62, -3.32)], dur: 3, ez: 'out' });
-      d.glitch(0.8, 0.8);
-      await d.wait(0.9);
-      // cut: lying on the couch, looking up at the fan
-      d.fade(1, 0.25); await d.wait(0.3);
-      d.dof(null);
-      ui.eyes('closed');
-      d.fov = 70;
-      d.setShot(V(-2.65, 0.68, 1.42), V(-2.0, 2.9, 0.2), 0.35);
-      d.fade(0, 0.1);
-      await d.wait(1.2);
-      ui.eyes('half'); A.heartbeat(2); await d.wait(1.2);
-      ui.eyes('closed'); await d.wait(0.5);
-      ui.eyes('open');
-      d.sub('You fell asleep on a couch you don\'t own…', 3.2);
-      await d.move({ path: [V(-2.65, 0.68, 1.42)], look: [V(-2.0, 2.9, 0.2), V(-1.8, 2.6, -0.4)], dur: 3.2, ez: 'sine' });
-      await d.blink(1);
-      d.sub('…in a house you have never seen before.', 3);
-      await d.move({ path: [V(-2.65, 0.68, 1.42), V(-2.5, 1.05, 1.15), V(-2.2, 1.62, 0.5)], look: [V(-1.8, 2.6, -0.4), V(-2.0, 1.2, -2.5), V(-2, 1.0, -3.5)], dur: 3.6, ez: 'inOut', roll: 0 });
-      await d.wait(0.4);
+      await fall.run(d); fall.dispose();
+      // somebody's couch
+      d.dof(null); ui.eyes('closed'); d.fov = 70; d.setShot(V(-2.65, 0.68, 1.42), V(-2.0, 2.9, 0.2), 0.35); d.fade(0, 0.1); await d.wait(1.4);
+      ui.eyes('half'); A.heartbeat(2); await d.wait(1.2); ui.eyes('closed'); await d.wait(0.5); ui.eyes('open'); d.sub('You remember the hallway. You remember falling.', 3.2);
+      await d.move({ path: [V(-2.65, 0.68, 1.42)], look: [V(-2.0, 2.9, 0.2), V(-1.8, 2.6, -0.4)], dur: 3.2, ez: 'sine' }); await d.blink(1); d.sub('This is not your couch.', 2.8);
+      await d.move({ path: [V(-2.65, 0.68, 1.42), V(-2.5, 1.05, 1.15), V(-2.2, 1.62, 0.5)], look: [V(-1.8, 2.6, -0.4), V(-2.0, 1.2, -2.5), V(-2, 1.0, -3.5)], dur: 3.4, ez: 'inOut', roll: 0 });
+      ui.titlecard('LEVEL ONE', 'THE FRONT ROOM'); await d.move({ path: [V(-2.2, 1.62, 0.5)], look: [V(-2, 1.0, -3.5), V(1.6, 1.3, -2.6), V(-2.1, 1.2, -3.5)], dur: 3.6, ez: 'sine' }); ui.titlecard(null);
     }, { skippable: true });
-    ui.eyes('open');
-    this.g.player.pos.set(-2.2, 0, 0.5);
-    this.g.player.setView(0.04, -0.12);
+    fall.dispose(); film.fade.value = 0; ui.eyes('open'); ui.titlecard(null); A.tension(0); A.duckAll(1, 0.3);
+    g.player.pos.set(-2.2, 0, 0.5); g.player.setView(0.04, -0.12);
     this.say('Find a way out. Start with something to see by.', 4200);
   }
 
@@ -845,19 +817,19 @@ export class Level1 extends LevelBase {
       await d.move({ path: [d.pos.clone(), V(5.35, 1.45, -0.35)], look: [V(5.6, 1.4, -0.95)], dur: 1.2 });
       d.dof(null);
       A.duckAll(0.35);
-      A.dialTone(true);
+      A.dialTone(true); A.learn('caller', ['hello… is somebody in the house?', 'listen… mother\'s box. three wheels.', 'don\'t let it finish the song.', `the first is ${words[d0[0]]}.`, `the last is ${words[d0[2]]}.`, `and the middle… ${words[d0[1]]}.`]);
       const line = async (text, speech, dur = 2.4) => {
         d.ui = this.g.ui;
         this.g.ui.subtitle(text, 'VOICE');
         if (!d.skipping) await Promise.race([A.speak(speech), d.wait(dur + 4)]);
         await d.wait(0.35);
       };
-      await line('…hello? …is somebody in the house?', 'hello. is somebody in the house.');
-      await line('Listen. Mother\'s box. Three wheels.', 'listen. mothers box. three wheels.');
+      await line('…hello? …is somebody in the house?', 'hello… is somebody in the house?');
+      await line('Listen. Mother\'s box. Three wheels.', 'listen… mother\'s box. three wheels.');
       await line(`The first is ${words[d0[0]]}.`, `the first is ${words[d0[0]]}.`);
       await line(`The last is ${words[d0[2]]}.`, `the last is ${words[d0[2]]}.`);
-      await line(`And the middle… ${words[d0[1]]}.`, `and the middle. ${words[d0[1]]}.`);
-      await line('Don\'t let it finish the song.', 'dont let it finish the song.');
+      await line(`And the middle… ${words[d0[1]]}.`, `and the middle… ${words[d0[1]]}.`);
+      await line('Don\'t let it finish the song.', 'don\'t let it finish the song.');
       this.g.ui.subtitle(null);
       A.dialTone(false);
       A.click(); A.duckAll(1);

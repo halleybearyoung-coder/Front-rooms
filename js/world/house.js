@@ -114,14 +114,14 @@ function wall(ctx, side, { axis, at, from, to, neg, pos, openings = [], h = H, t
         nx: isOpenEndA ? reveal : null, px: isOpenEndB ? reveal : null,
         py: p.under ? reveal : null, ny: p.over ? reveal : null,
       });
-      if (p.y0 < 1.2) colliders.push(box2(p.a, p.b, at - t / 2 - 0.02, at + t / 2 + 0.02));
+      if (p.y0 < 1.2) colliders.push(Object.assign(box2(p.a, p.b, at - t / 2 - 0.02, at + t / 2 + 0.02), { h: p.y1 }));
     } else {
       boxFaces(b, at - t / 2, at + t / 2, p.y0, p.y1, p.a, p.b, {
         nx: sN.mat, px: sP.mat,
         nz: isOpenEndA ? reveal : null, pz: isOpenEndB ? reveal : null,
         py: p.under ? reveal : null, ny: p.over ? reveal : null,
       });
-      if (p.y0 < 1.2) colliders.push(box2(at - t / 2 - 0.02, at + t / 2 + 0.02, p.a, p.b));
+      if (p.y0 < 1.2) colliders.push(Object.assign(box2(at - t / 2 - 0.02, at + t / 2 + 0.02, p.a, p.b), { h: p.y1 }));
     }
   }
   // trim on each interior side
