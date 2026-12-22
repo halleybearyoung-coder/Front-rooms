@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { WatcherModel } from '../lot/watcher.js';
 import { POOL } from '../lot/lot.js';
+import { Habit } from './habit.js';
 
 export const STARE = 2.0;
 const SEE = 21, KILL = 0.95, SPEED = 4.45, EYE_H = 2.15;
@@ -28,7 +29,7 @@ export function blocked(a, b, boxes) {
 export class Watchers {
   constructor(level) {
     this.lv = level; this.g = level.g; this.L = level.L; this.boxes = level.W.ctx.occluders;
-    this.list = []; this.stare = 0; this.v = new THREE.Vector3(); this.inv = new THREE.Quaternion(); this.enabled = false;
+    this.list = []; this.stare = 0; this.v = new THREE.Vector3(); this.inv = new THREE.Quaternion(); this.enabled = false; this.habit = new Habit();
   }
   // homes: [x, z] for every Watcher that should exist right now. Existing ones keep their index.
   place(homes) {
@@ -38,12 +39,12 @@ export class Watchers {
         const model = new WatcherModel(!!this.g.gfx.q.lite); this.lv.scene.add(model.root);
         w = { i, model, home: new THREE.Vector3(), pos: new THREE.Vector3(), state: 'still', stare: 0, t: 0, cool: 0, wake: 0, dis: 0, remote: null, seen: false }; this.list.push(w);
       }
-      w.home.set(x, 0, z); if (w.state === 'still' || w.state === 'gone') { w.pos.copy(w.home); w.state = 'still'; w.dis = 0; }
+      w.home.set(x, 0, z); w.first = [x, z]; if (w.state === 'still' || w.state === 'gone') { w.pos.copy(w.home); w.state = 'still'; w.dis = 0; }
       w.model.root.visible = true;
     });
     this.reset();
   }
-  reset() { for (const w of this.list) { w.state = 'still'; w.pos.copy(w.home); w.stare = 0; w.wake = 0; w.dis = 0; w.cool = 2.5; w.remote = null; this.face(w); this.draw(w, 0); } this.stare = 0; }
+  reset() { for (const w of this.list) { w.state = 'still'; w.home.set(w.first[0], 0, w.first[1]); w.pos.copy(w.home); w.stare = 0; w.wake = 0; w.dis = 0; w.cool = 2.5; w.remote = null; this.face(w); this.draw(w, 0); } this.stare = 0; }
   face(w) { const p = this.g.player.pos; w.rot = Math.atan2(p.x - w.pos.x, p.z - w.pos.z); }
   get hunting() { return this.list.find((w) => w.state === 'wake' || w.state === 'chase' || w.state === 'held') || null; }
 
@@ -86,7 +87,7 @@ export class Watchers {
         if (d > 1e-3) { w.pos.x += (dx / d) * Math.min(sp, d); w.pos.z += (dz / d) * Math.min(sp, d); }
         // light is a wall: slide along the edge of every lit pool
         for (const l of this.L.lamps) if (l.level > 0.55) { const ex = w.pos.x - l.x, ez = w.pos.z - l.z, e = Math.hypot(ex, ez), R = POOL + 0.35; if (e < R) { const k = R / Math.max(e, 1e-3); w.pos.x = l.x + ex * k; w.pos.z = l.z + ez * k; } }
-        if (lamp && Math.hypot(w.pos.x - lamp.x, w.pos.z - lamp.z) < POOL + 0.7) { if (w.state === 'chase') { w.state = 'held'; w.hold = 0; this.lv.onHeld(w); } w.hold += dt; if (w.hold > 3.4) { w.state = 'gone'; w.t = 0; this.lv.onGaveUp(w); } }
+        if (lamp && Math.hypot(w.pos.x - lamp.x, w.pos.z - lamp.z) < POOL + 0.7) { if (w.state === 'chase') { w.state = 'held'; w.hold = 0; this.lv.onHeld(w); } w.hold += dt; if (w.hold > 3.4) { w.state = 'gone'; w.t = 0; this.lv.onGaveUp(w); this.learn(w, lamp); } }
         else if (w.state === 'held') w.state = 'chase';
         if (!lamp && Math.hypot(p.x - w.pos.x, p.z - w.pos.z) < KILL && !god) { this.lv.die(w); return; }
       } else if (w.state === 'gone') {
@@ -99,6 +100,8 @@ export class Watchers {
     }
     this.stare += (worst - this.stare) * Math.min(1, dt * 9);
   }
+  // the same lamp for the third time: this one doesn't go home. It will be standing at the edge of the light
+  learn(w, l) { if (!this.habit.lost(l.x, l.z)) return; const a = Math.atan2(w.pos.x - l.x, w.pos.z - l.z), k = POOL + 1.0; for (const d of [0, 0.5, -0.5, 1, -1]) { const x = l.x + Math.sin(a + d) * k, z = l.z + Math.cos(a + d) * k; if (!this.boxes.some((b) => x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4)) { w.home.set(x, 0, z); return; } } }
   draw(w, t) {
     const m = w.model, hunting = w.state === 'chase' || w.state === 'held' || w.state === 'remote', q = Math.floor(t * 13);
     if (!hunting || q !== w.q) { w.q = q; m.root.position.copy(w.pos); m.root.rotation.y = w.rot || 0; } // the chase plays back like dropped frames

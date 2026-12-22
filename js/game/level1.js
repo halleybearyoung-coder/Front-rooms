@@ -82,7 +82,7 @@ export class Level1 extends LevelBase {
     });
     this.hit('tv', V(-2.0, 0.6, -3.35), V(1.2, 0.9, 0.3), () => this.tvLabel(), () => this.useTV());
     this.hit('clock', V(2.66, 1.3, -0.45), V(0.3, 2.0, 0.52), () => this.clockLabel(), () => this.useClock());
-    this.hit('fireplace', V(-6.3, 0.5, 0), V(0.5, 1.0, 1.0), () => 'Look at the fire', () => this.say('The embers are still warm. Nobody lit this. Nobody has been here for years.'));
+    this.hit('fireplace', V(-6.3, 0.5, 0), V(0.5, 1.0, 1.0), () => 'Look at the fire', () => this.say('The embers are still warm.'));
     this.hit('mirror', V(-6.45, 1.86, 0), V(0.06, 0.8, 1.0), () => 'Look in the mirror', () => this.say(this.S.lightsOutSeen ? 'In the dark, the mirror is brighter than the room.' : 'You look tired. Your reflection takes a moment too long to blink back.'));
     this.hit('shelf', V(1.4, 1.0, -3.62), V(1.6, 2.0, 0.4), () => 'Look at the books', () => this.say('Every book on the shelf has the same title. THE ABANDONED. The pages are blank.'));
     this.hit('armchair', V(-5.15, 0.6, -1.7), V(0.9, 1.0, 0.9), () => 'Touch the armchair', () => this.say('The cushion is still warm.'));
@@ -98,7 +98,7 @@ export class Level1 extends LevelBase {
     this.music = P.dining.music;
     const mp = this.music.root.position;
     this.hit('music', V(mp.x, mp.y + 0.08, mp.z), V(0.36, 0.25, 0.3), () => this.musicLabel(), () => this.useMusic());
-    this.hit('kitchen', V(9.85, 1.0, -4.15), V(0.25, 2.0, 0.95), () => 'Try the kitchen door', () => { this.g.audio.rattle(V(9.9, 1, -4.1)); this.say('Nailed shut. From this side. Behind it, the light buzzes and something drips.'); });
+    this.hit('kitchen', V(9.85, 1.0, -4.15), V(0.25, 2.0, 0.95), () => 'Try the kitchen door', () => { this.g.audio.rattle(V(9.9, 1, -4.1)); this.say('Nailed shut. From this side.'); });
     this.hit('china', V(3.35, 1.3, -5.6), V(0.5, 2.0, 1.3), () => 'Try the cabinet', () => this.say('Locked. Six place settings of the good china. One of the plates has your initials on it.'));
     this.hit('window', V(6.5, 1.55, -6.95), V(1.8, 1.45, 0.2), () => 'Look outside', () => this.say('The back yard ends in fog after ten feet. The fence keeps going.'));
     // ---------------- foyer
@@ -384,7 +384,7 @@ export class Level1 extends LevelBase {
 
   tryStairs() {
     this.g.audio.creak(V(7.4, 3.5, -1), 1.4, 0.1, 70);
-    this.say('Your legs simply refuse. Something up there is listening for the first step.');
+    this.say('Your legs simply refuse.');
   }
 
   lookOutside() {
@@ -799,7 +799,7 @@ export class Level1 extends LevelBase {
       await d.wait(0.6);
       A.tension(0.25);
     });
-    this.say('The power is back. Somewhere upstairs, the floor settles.', 3500);
+    this.say('The power is back.', 3500);
   }
 
   async phoneCutscene(replay) {

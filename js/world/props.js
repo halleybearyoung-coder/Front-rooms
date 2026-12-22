@@ -239,19 +239,17 @@ function fireplace({ b, M, scene, colliders, quality }) {
 function floorLamp({ b, M, scene, colliders }) {
   const x = -3.55, z = 1.95;
   const base = lathe([[0, 0], [0.14, 0], [0.14, 0.02], [0.05, 0.05], [0.02, 0.08], [0, 0.08]], 24);
-  b.add(mesh(base, M.brass, x, 0, z));
-  b.add(mesh(cyl(0.012, 0.012, 1.46, 10), M.brass, x, 0.79, z));
-  b.add(mesh(new THREE.TorusGeometry(0.1, 0.004, 6, 24, PI), M.brass, x, 1.52, z, 0, 0, 0));
+  const root = group(0, 0, 0); for (const m of [mesh(base, M.brass, x, 0, z), mesh(cyl(0.012, 0.012, 1.46, 10), M.brass, x, 0.79, z), mesh(new THREE.TorusGeometry(0.1, 0.004, 6, 24, PI), M.brass, x, 1.488, z, 0, 0, 0)]) { m.castShadow = m.receiveShadow = true; root.add(m); } scene.add(root); // in one piece: later on it has to be able to leave
   const sg = new THREE.CylinderGeometry(0.17, 0.26, 0.32, 48, 1, true);
   const p = sg.attributes.position;
   for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + Math.sin(a * 24) * 0.025; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
   sg.computeVertexNormals();
   const shade = new THREE.Mesh(sg, M.lampshade);
-  shade.position.set(x, 1.6, z); shade.castShadow = true; scene.add(shade);
+  shade.position.set(x, 1.6, z); shade.castShadow = true; root.add(shade);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), M.bulb);
-  bulb.position.set(x, 1.55, z); scene.add(bulb);
-  colliders.push({ x0: x - 0.18, x1: x + 0.18, z0: z - 0.18, z1: z + 0.18 });
-  return { shade, bulb, pos: V(x, 1.55, z) };
+  bulb.position.set(x, 1.55, z); root.add(bulb);
+  const collider = { x0: x - 0.18, x1: x + 0.18, z0: z - 0.18, z1: z + 0.18 }; colliders.push(collider);
+  return { root, collider, shade, bulb, pos: V(x, 1.55, z) };
 }
 
 function sideTable({ b, M, colliders }) {
@@ -263,7 +261,7 @@ function sideTable({ b, M, colliders }) {
   const lb = lathe([[0, 0], [0.07, 0], [0.08, 0.03], [0.06, 0.12], [0.08, 0.2], [0.03, 0.28], [0.012, 0.3], [0, 0.3]], 20);
   b.add(mesh(lb, M.ceramic, x + 0.05, 0.594, z + 0.03));
   const sh = new THREE.CylinderGeometry(0.1, 0.15, 0.18, 24, 1, true);
-  b.add(mesh(sh, M.deadShade, x + 0.05, 0.98, z + 0.03));
+  b.add(mesh(sh, M.deadShade, x + 0.05, 0.98, z + 0.03)); b.add(mesh(cyl(0.006, 0.006, 0.12, 8), M.brass, x + 0.05, 0.94, z + 0.03)); for (const a of [0, 1.05, 2.09]) b.add(mesh(cyl(0.0025, 0.0025, 0.262, 5), M.brass, x + 0.05, 0.98, z + 0.03, PI / 2, 0, a));
   // framed photo
   const ph = canvasMat(96, 128, (c, w, h) => { c.drawImage(painting('portrait', 4, w, h).image, 0, 0, w, h); });
   const fr = mesh(new THREE.BoxGeometry(0.11, 0.14, 0.012), M.brass, x - 0.1, 0.665, z - 0.05, -0.2, 0.5, 0);
@@ -563,8 +561,8 @@ function sideboard({ b, M, scene, colliders }) {
   b.add(mesh(vase, M.ceramic, xb - 0.25, h, z1 - 0.3));
   for (let i = 0; i < 7; i++) {
     const a = i * 0.9, l = 0.25 + (i % 3) * 0.06;
-    b.add(mesh(cyl(0.002, 0.002, l, 4), M.leaf, xb - 0.25 + Math.cos(a) * 0.04, h + 0.27 + l / 2 - 0.05, z1 - 0.3 + Math.sin(a) * 0.04, Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4));
-    b.add(mesh(new THREE.SphereGeometry(0.018, 6, 5), M.dirt, xb - 0.25 + Math.cos(a) * 0.13, h + 0.24 + l, z1 - 0.3 + Math.sin(a) * 0.13));
+    b.add(mesh(cyl(0.002, 0.002, l, 4), M.leaf, xb - 0.25 + Math.cos(a) * 0.04, h + 0.27 + l / 2 - 0.05, z1 - 0.3 + Math.sin(a) * 0.04, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4));
+    b.add(mesh(new THREE.SphereGeometry(0.018, 6, 5), M.dirt, xb - 0.25 + Math.cos(a) * 0.04 + Math.sin(0.4 * Math.cos(a)) * l / 2, h + 0.22 + l / 2 + Math.cos(0.4 * Math.cos(a)) * Math.cos(0.4 * Math.sin(a)) * l / 2, z1 - 0.3 + Math.sin(a) * 0.04 + Math.cos(0.4 * Math.cos(a)) * Math.sin(0.4 * Math.sin(a)) * l / 2));
   }
   colliders.push({ x0: xf - 0.05, x1: xb, z0: z0 - 0.02, z1: z1 + 0.02 });
   return { drawers };
@@ -579,7 +577,7 @@ function chinaCabinet({ b, M, scene, colliders }) {
   b.add(boxMesh(M.woodDark, xb, xb + 0.01, 0.99, 2.15, z0, z1));
   for (const y of [1.35, 1.75]) b.add(boxMesh(M.glass, xb, xb + 0.3, y, y + 0.012, z0, z1));
   for (const y of [1.0, 1.36, 1.76]) for (let i = 0; i < 4; i++) {
-    const p = mesh(cyl(0.11, 0.11, 0.012, 24), M.ceramic, xb + 0.07, y + 0.13, z0 + 0.18 + i * 0.31, 0, 0, PI / 2 - 0.12);
+    const p = mesh(cyl(0.11, 0.11, 0.012, 24), M.ceramic, xb + 0.07, y + 0.106, z0 + 0.18 + i * 0.31, 0, 0, PI / 2 - 0.12);
     b.add(p);
   }
   // glass doors
@@ -708,7 +706,7 @@ function closet({ b, M, scene }) {
   b.add(mesh(cyl(0.015, 0.015, 0.9, 8), M.steel, 7.1, 0.75, -0.3, 0.2, 0, 0));
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M.bulbOff);
   bulb.position.set(7.35, 2.2, -0.7); scene.add(bulb);
-  b.add(mesh(cyl(0.001, 0.001, 0.4, 3), M.brass, 7.38, 1.98, -0.7));
+  b.add(mesh(cyl(0.001, 0.001, 0.4, 3), M.brass, 7.38, 1.98, -0.7)); b.add(mesh(cyl(0.024, 0.02, 0.06, 14), M.brass, 7.35, 2.25, -0.7)); b.add(mesh(cyl(0.005, 0.005, H - 2.27, 6), M.iron, 7.35, (H + 2.27) / 2, -0.7));
   // fuse box
   const fb = new THREE.Group(); fb.position.set(7.9, 1.4, -0.25); fb.rotation.y = -PI / 2; scene.add(fb);
   fb.add(boxMesh(M.metalGrey, -0.18, 0.18, -0.26, 0.26, -0.0, 0.1));
@@ -786,7 +784,7 @@ function pendant({ M, scene }) {
   const frame = lathe([[0, 0], [0.05, 0], [0.13, -0.08], [0.13, -0.32], [0.07, -0.38], [0, -0.38]], 6);
   const cage = new THREE.Mesh(frame, M.fixtureGlass); cage.position.y = -0.17; g.add(cage);
   const top = mesh(new THREE.ConeGeometry(0.15, 0.08, 6), M.brass, 0, -0.17, 0); g.add(top);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.bulbOff); bulb.position.y = -0.36; g.add(bulb);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.bulbOff); bulb.position.y = -0.36; g.add(bulb); g.add(mesh(cyl(0.009, 0.012, 0.13, 8), M.brass, 0, -0.27, 0));
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
   return { bulb, glass: cage, pos: V(5.0, H - 0.38, 1.6) };
@@ -881,3 +879,6 @@ function plant({ b, M }) {
     b.add(leaf);
   }
 }
+
+// Level 10 builds this room again, at the wrong sizes
+export { couch, coffeeTable, tvConsole, fireplace, floorLamp, sideTable, armchair, ceilingFan, bookshelf, grandfatherClock, hallTable, coatRack, rugs, curtains, pictures, plant, pendant, frontDoor };

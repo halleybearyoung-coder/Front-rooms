@@ -48,8 +48,8 @@ export class Hand {
     this.show += ((visible ? 1 : 0) - this.show) * Math.min(1, dt * 7); const s = this.show, vis = s > 0.02; this.root.visible = vis; this.glow.visible = vis && on; this.lens.color.setRGB(...(on ? [9, 8, 6.2] : [0.05, 0.048, 0.04])); if (!vis) return;
     const T = player.torch, b = player.bob, a = player.bobAmt, sway = Math.sin(performance.now() * 0.0011) * 0.0025;
     // sits low on the right; swings with the step and drags behind quick turns
-    const sd = (this.side += ((player.torch.side < 0 ? -1 : 1) - this.side) * Math.min(1, dt * 9)), left = sd < 0; this.root.scale.x = left ? -1 : 1; this.off.set((0.158 + Math.cos(b) * 0.008 * a) * (left ? -1 : 1), -0.148 - 0.34 * (1 - Math.abs(sd)) - 0.3 * (1 - s) - Math.abs(Math.sin(b)) * 0.012 * a + sway, -0.37); this.root.position.copy(this.off).applyQuaternion(cam.quaternion).add(cam.position);
-    this.e.set(T.pitch * 0.6 + player.pitch * 0.4 + 0.05 + 0.6 * (1 - s), T.yaw + (left ? -0.07 : 0.07), Math.sin(b) * 0.018 * a, 'YXZ'); this.root.quaternion.setFromEuler(this.e);
+    const sd = (this.side += ((player.torch.side < 0 ? -1 : 1) - this.side) * Math.min(1, dt * 9)), left = sd < 0; this.root.scale.x = left ? -1 : 1; this.off.set((0.158 + Math.cos(b) * 0.008 * a) * (left ? -1 : 1), -0.148 - 0.34 * (1 - Math.abs(sd)) - 0.3 * (1 - s) - Math.abs(Math.sin(b)) * 0.012 * a + sway - 0.02 * Math.sin(b) * player.runK, -0.37 + 0.05 * Math.sin(b) * player.runK); this.root.position.copy(this.off).applyQuaternion(cam.quaternion).add(cam.position);
+    this.e.set(T.pitch * 0.6 + player.pitch * 0.4 + 0.05 + 0.6 * (1 - s) - 0.16 * Math.sin(b) * player.runK, T.yaw + (left ? -0.07 : 0.07), Math.sin(b) * 0.018 * a, 'YXZ'); this.root.quaternion.setFromEuler(this.e);
     this.glow.position.set(0, 0, -0.125).applyQuaternion(this.root.quaternion).add(this.root.position); this.glow.material.opacity = 0.3 * s;
   }
 }

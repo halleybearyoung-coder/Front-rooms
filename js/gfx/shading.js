@@ -54,11 +54,15 @@ export function noMicro(root) { root.traverse((o) => { for (const m of [o.materi
 
 // How each level is graded: shadows, highlights, saturation, contrast.
 export const GRADES = {
-  1: { lo: [-0.006, 0.004, 0.018], hi: [1.09, 1.0, 0.86], sat: 0.95, con: 0.22 },   // tungsten and moonlight
-  2: { lo: [-0.006, 0.008, 0.016], hi: [1.05, 1.02, 0.9], sat: 0.88, con: 0.2 },    // sodium in the rain
-  3: { lo: [0.002, 0.007, 0.012], hi: [1.07, 1.0, 0.9], sat: 0.98, con: 0.2 },      // old carpet and pool water
-  4: { lo: [0.006, -0.001, 0.02], hi: [1.04, 0.99, 1.0], sat: 1.06, con: 0.2 },     // neon after closing
-  5: { lo: [-0.004, 0.006, 0.02], hi: [1.03, 1.0, 0.95], sat: 1.04, con: 0.2 },     // deep water, brass, one warm lamp
-  6: { lo: [-0.004, 0.0, 0.014], hi: [1.05, 0.995, 0.92], sat: 1.07, con: 0.2 },     // fairground bulbs over black water
-  7: { lo: [-0.006, 0.006, 0.012], hi: [0.97, 1.02, 0.98], sat: 0.92, con: 0.24 },     // storm light, and four red lanterns
+  1: { lo: [-0.008, 0.004, 0.012], hi: [1.05, 1.0, 0.82], sat: 0.76, con: 0.3 },    // nicotine and moonlight
+  2: { lo: [-0.008, 0.006, 0.014], hi: [1.02, 1.02, 0.92], sat: 0.72, con: 0.26 },  // sodium in the rain
+  3: { lo: [-0.002, 0.007, 0.008], hi: [1.04, 1.02, 0.84], sat: 0.8, con: 0.28 },   // old carpet and pool water
+  4: { lo: [0.004, -0.002, 0.014], hi: [1.02, 0.98, 1.0], sat: 0.86, con: 0.26 },   // neon after closing
+  5: { lo: [-0.006, 0.006, 0.014], hi: [1.0, 1.02, 0.94], sat: 0.84, con: 0.26 },   // deep water, brass, one warm lamp
+  6: { lo: [-0.006, 0.0, 0.010], hi: [1.04, 0.98, 0.9], sat: 0.84, con: 0.28 },     // fairground bulbs over black water
+  7: { lo: [-0.006, 0.008, 0.006], hi: [1.0, 1.03, 0.9], sat: 0.8, con: 0.28 },     // green tubes, yellow coats
+  8: { lo: [-0.006, 0.001, 0.016], hi: [1.06, 0.99, 0.86], sat: 0.84, con: 0.28 },  // lamplight inside, snow outside
+  9: { lo: [0.006, -0.001, 0.010], hi: [1.06, 0.98, 0.86], sat: 0.88, con: 0.3 },   // gold leaf and dried red
+  9.5: { lo: [0.004, 0.0, 0.004], hi: [1.08, 0.95, 0.74], sat: 0.8, con: 0.34 },    // the same house, under a forty-watt bulb
+  10: { lo: [0.002, 0.001, 0.006], hi: [1.06, 0.97, 0.78], sat: 0.7, con: 0.38 },      // the same yellow, gone bad
 };

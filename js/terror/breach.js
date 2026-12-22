@@ -1,0 +1,29 @@
+// Where it comes through. A square of the wall itself (same paper, same pattern, lined up) that can be pushed out of shape from behind:
+// first hands and a blank face show through it like something in a sheet, then it gives, goes black round the edges, and stays black.
+import * as THREE from 'three';
+import { vn } from '../mall/mannequin.js';
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), step = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+export class Breach {
+  constructor(scene, lite) {
+    this.lite = lite; const n = (this.n = lite ? 30 : 92), g = (this.g = new THREE.BufferGeometry()), N = (n + 1) * (n + 1), ix = []; this.W = 2.9; this.H = 2.9; this.pos = new Float32Array(N * 3); this.nor = new Float32Array(N * 3); this.uv = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.d = new Float32Array(N); this.dirt = new Float32Array(N); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; ix.push(q, q + 1, q + n + 2, q, q + n + 2, q + n + 1); }
+    for (const [k, a, s] of [['position', this.pos, 3], ['normal', this.nor, 3], ['uv', this.uv, 2], ['color', this.col, 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, s).setUsage(THREE.DynamicDrawUsage)); g.setIndex(ix); this.mats = new Map(); this.m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true })); this.m.frustumCulled = false; this.m.receiveShadow = true; Object.assign(this.m.userData, { dynamic: true, always: true }); this.m.visible = false; scene.add(this.m); this.k = 0; this.on = false; this.seed = 1;
+  }
+  // the wall's own material, but able to go black
+  like(mat) { if (this.mats.has(mat)) return this.mats.get(mat); const m = mat.clone(); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; m.vertexColors = true; m.side = THREE.DoubleSide; m.userData = { ...mat.userData }; this.mats.set(mat, m); return m; }
+  // q: a point on the wall at floor level. n: which way the wall faces. h: how high up it comes through. top: how high the wall is
+  open(q, n, h, mat, top = 9, spanL = 9, spanR = 9) {
+    this.q = q.clone(); this.nv = n.clone(); this.h = h; this.r = new THREE.Vector3(n.z, 0, -n.x); this.mat = mat; this.m.material = this.like(mat); this.seed = (this.seed * 7.31 + 3.7) % 97; this.k = 0; this.on = true; this.m.visible = true; const s = mat.userData.uv || 1, N = this.n + 1, w0 = -Math.min(this.W / 2, spanL), w1 = Math.min(this.W / 2, spanR), y0 = 0.15, y1 = Math.min(top - 0.02, h + 1.45);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, u = w0 + ((w1 - w0) * i) / this.n, v = y0 + ((y1 - y0) * j) / this.n; this.pos[k * 3] = this.q.x + this.r.x * u; this.pos[k * 3 + 1] = v; this.pos[k * 3 + 2] = this.q.z + this.r.z * u; const X = this.pos[k * 3], Z = this.pos[k * 3 + 2]; this.uv[k * 2] = (X * this.r.x + Z * this.r.z) * s; this.uv[k * 2 + 1] = v * s; const e = Math.min(i, this.n - i, j ? j : 0, this.n - j) / this.n; this.d[k] = step(0, 0.1, e); const a = Math.atan2(v - h, u); this.dirt[k] = Math.hypot(u, (v - h) * 0.9) * (1 + 0.5 * (vn(Math.cos(a) * 3 + this.seed, Math.sin(a) * 3, 2) - 0.5)) + 0.32 * (vn(u * 5 + this.seed, v * 5, 3) - 0.5) + 0.12 * (vn(u * 17, v * 17, this.seed) - 0.5) - (v < h ? 0.22 * Math.max(0, vn(u * 9 + this.seed, 0.5, 1) - 0.45) * (h - v) * 3 : 0); }
+    this.base = this.pos.slice(); this.du = (w1 - w0) / this.n; this.dv = (y1 - y0) / this.n; this.push([], 0); this.g.attributes.uv.needsUpdate = true;
+  }
+  // lumps: what is behind it. k: how far through it is, 0..1
+  push(lumps, k) {
+    const N = this.n + 1, n = this.nv, r = this.r, q = this.q, E = this.e || (this.e = new Float32Array(N * N)), tear = 1 - 0.8 * step(0.2, 0.34, k), black = 0.62 * step(0.12, 0.42, k) + 0.25 * step(0.42, 1, k), L = []; this.k = k; for (const [x, y, z, R] of lumps) { if (R < 0) { const f = clamp(((x - q.x) * n.x + (z - q.z) * n.z + 0.02) * 6); if (f > 0) L.push([(x - q.x) * r.x + (z - q.z) * r.z, y, -0.085 * f * tear, 1 / -R]); continue; } const f = (x - q.x) * n.x + (z - q.z) * n.z + R * 0.55; if (f > 0.004 && f < 0.5 + (k < 0.34 ? 1 : -0.1)) L.push([(x - q.x) * r.x + (z - q.z) * r.z, y, Math.min(f * 1.25, 0.34) * tear, 1 / (R * (R > 0.05 ? 1.9 : 1.55))]); }
+    const w0 = (this.base[0] - q.x) * r.x + (this.base[2] - q.z) * r.z, y0 = this.base[1];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = w0 + i * this.du, v = y0 + j * this.dv, p = j * N + i; let e = 0, s = 0, dn = 0; for (const [a, b, f, w] of L) { const dx = (u - a) * w, dy = (v - b) * w, d2 = dx * dx + dy * dy; if (d2 > 12) continue; if (f < 0) { dn += f * Math.exp(-d2); continue; } const g = f / (1 + d2 * 0.7 + d2 * d2 * 0.22); s += g * g * g * g; } e = Math.max(0, Math.sqrt(Math.sqrt(s)) + dn) * this.d[p]; E[p] = e; const o = 0.004 + e; this.pos[p * 3] = this.base[p * 3] + n.x * o; this.pos[p * 3 + 1] = this.base[p * 3 + 1]; this.pos[p * 3 + 2] = this.base[p * 3 + 2] + n.z * o; }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = j * N + i, a = (E[j * N + Math.min(N - 1, i + 1)] - E[j * N + Math.max(0, i - 1)]) / (2 * this.du), b = (E[Math.min(N - 1, j + 1) * N + i] - E[Math.max(0, j - 1) * N + i]) / (2 * this.dv), sl = a * a + b * b, l = 1 / Math.sqrt(sl + 1), c = 1 - 0.985 * step(0.16, -0.06, this.dirt[p] - black * 1.15) * step(0.02, 0.2, black + 0.02), t = 1 - 0.78 * clamp(Math.sqrt(sl) * 0.75) + 0.12 * clamp(E[p] * 5); this.col[p * 3] = c * t; this.col[p * 3 + 1] = c * t * (0.97 + 0.03 * c); this.col[p * 3 + 2] = c * t * (0.95 + 0.05 * c); this.nor[p * 3] = (n.x - r.x * a) * l; this.nor[p * 3 + 1] = -b * l; this.nor[p * 3 + 2] = (n.z - r.z * a) * l; }
+    for (const a of ['position', 'normal', 'color']) this.g.attributes[a].needsUpdate = true;
+  }
+  close() { this.on = false; this.m.visible = false; }
+}

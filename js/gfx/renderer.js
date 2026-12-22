@@ -204,6 +204,8 @@ export class Gfx {
     hide.forEach((o, i) => (o.visible = vis[i]));
   }
 
+  // for scenes whose backdrop the corner-shading pass can't see
+  ao() { if (this.gtao) this.gtao.enabled = this.q.ao && !this.scene.userData.noAO; }
   grade(no) { const g = GRADES[no] || GRADES[1], u = this.film.uniforms; u.tintLo.value.set(...g.lo); u.tintHi.value.set(...g.hi); u.sat.value = g.sat; u.contrast.value = g.con; }
   // how far the picture slid since the last frame, for motion blur (a cut is not a pan)
   panVelocity() {
@@ -218,7 +220,7 @@ export class Gfx {
     const u = this.film.uniforms;
     u.time.value = t;
     this.camera.updateMatrixWorld(); this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.cull.begin(this.scene, this.camera); // everything is where it will be: no need to work it out again for every pass
-    if (this.preRender) this.preRender(this.q);
+    if (this.preRender) this.preRender(this.q); this.ao();
     if (this.q.lite) { this.renderLite(u); this.cull.end(); this.scene.matrixWorldAutoUpdate = true; return; }
     this.panVelocity();
     // the scene must always be drawn into the multisampled buffer; left alone, the composer swaps the two every frame

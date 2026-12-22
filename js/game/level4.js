@@ -11,6 +11,7 @@ import { flashlightModel } from '../world/props.js';
 import { TREE, OFFICE, CLAW, KIOSKS, zoneAt, tokenModel, guardKeys, doorKey } from '../mall/mall.js';
 import { LevelBase } from './levelbase.js';
 import { Dummies } from './dummies.js';
+import * as jump from './jump.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const ITEMS = {
@@ -40,7 +41,7 @@ export class Level4 extends LevelBase {
     this.hit('claw', V(clawAt.x - 0.45, 1.3, clawAt.z), V(0.3, 1.6, 1.0), () => (S().aKeys !== 'none' ? null : S().aToken === 'inv' ? 'Play the claw machine' : 'Look in the claw machine'), () => this.useClaw());
     this.hit('office', V(0, 1.1, -0.46), V(0.16, 2.1, 0.92), () => (S().aOffice ? null : S().aKeys === 'inv' ? 'Unlock the security office' : 'Read the note on the door'), () => this.useOffice(), P.officeDoor);
     this.hit('breaker', V(7.4, 1.35, OFFICE.z1 - 0.22), V(0.9, 1.3, 0.3), () => (S().aPower ? null : 'Throw the main switch'), () => { if (!this.S.aPower) { this.set('aPower', true); this.powerCutscene(); } });
-    this.hit('cams', P.screenPos.clone().add(V(-0.05, 0, 0)), V(0.2, 1.3, 1.9), () => (S().aPower ? 'Watch the cameras' : 'Look at the screens'), () => { if (!this.S.aPower) { this.say('Four dead screens. In the glass, the door behind you. It is still closed.', 3600); return; } this.enterFocus('cams', V(8.62, 1.57, -24.3), V(10.02, 1.56, -24.3)); this.focus.t = 0; this.camPanel(); });
+    this.hit('cams', P.screenPos.clone().add(V(-0.05, 0, 0)), V(0.2, 1.3, 1.9), () => (S().aPower ? 'Watch the cameras' : 'Look at the screens'), () => { if (!this.S.aPower) { this.say('Four dead screens.', 3600); return; } this.enterFocus('cams', V(8.62, 1.57, -24.3), V(10.02, 1.56, -24.3)); this.focus.t = 0; this.camPanel(); });
     this.hit('rules', P.rulesPos.clone(), V(0.5, 0.66, 0.12), () => 'Read the night shift rules', () => this.read(V(8.6, 1.6, -21.95), V(8.6, 1.6, -21.1), 'NIGHT SHIFT'));
     this.hit('lights', V(-13.86, 1.35, -23.9), V(0.2, 0.6, 0.5), () => (S().aHF ? null : 'Turn on the shop lights'), () => { if (!this.S.aPower) { A.switchClick(V(-13.8, 1.35, -23.9)); this.say('Click. Nothing. The whole building is off.'); return; } this.set('aHF', true); });
     this.hit('keypad', P.keypad.pos.clone(), V(0.3, 0.4, 0.14), () => (S().aShut ? null : 'Use the keypad'), () => { if (!this.S.aPower) { this.say('Dead. No power anywhere in the building.'); return; } this.enterFocus('keypad', V(4.52, 1.42, -39.42), V(4.55, 1.41, -39.9)); this.focus.entry = ''; this.renderFocus(); });
@@ -120,7 +121,7 @@ export class Level4 extends LevelBase {
     else if (k === 'aKeys') { P.claw.keys.visible = v === 'none'; if (v === 'inv') note('Got the guard\'s keys.'); }
     else if (k === 'aOffice' && v) { note('The security office is open. They can\'t open doors.'); this.ai.buildGrid(); }
     else if (k === 'aPower' && v) { if (!local && live) { this.wakeMall(3); note('The mall is waking up.'); } }
-    else if (k === 'aHF' && v) { P.hfLever.rotation.x = -0.5; P.hfLamp.material.color.setRGB(0.2, 4, 0.6); L.hf = 1; this.camLive(true); if (live) { A.section(V(-10, 3, -25)); this.g.reprobe(['hf']); if (local) { A.stinger(0.25); this.ai.hold = 1.6; this.say('The lights come up. Every one of them is looking at you. Camera 4 can see now.', 4400); } else note('The lights are on in Hollis & Finch. Camera 4 can see now.'); } }
+    else if (k === 'aHF' && v) { P.hfLever.rotation.x = -0.5; P.hfLamp.material.color.setRGB(0.2, 4, 0.6); L.hf = 1; this.camLive(true); if (live) { A.section(V(-10, 3, -25)); this.g.reprobe(['hf']); if (local) { A.stinger(0.25); this.ai.hold = 1.6; this.say('Camera 4 can see now.', 4400); } else note('The lights are on in Hollis & Finch. Camera 4 can see now.'); } }
     else if (k === 'aShut' && v) { this.lcd('OPEN', 'ok'); if (!local && live) { this.openShutter(4); note('THE SHUTTER IS GOING UP.'); } }
     else if (k === 'aKey') { P.doorKey.visible = v === 'none'; if (v === 'inv') note('Got the front door key. GO.'); } else if (k === 'aGone' && v) this.g.onEscape(local);
   }
@@ -132,12 +133,7 @@ export class Level4 extends LevelBase {
     if (this.g.cheat.god) return;
     if (this.dying) return; this.dying = true; this.deaths++; const g = this.g, A = g.audio, D = g.director, ply = g.player, film = g.gfx.film.uniforms, key = this.L.key, m = who.m; if (this.focus) { if (this.focus.kind === 'claw') this.claw.st = 'idle'; this.leaveFocus(); this.leaveFocusSilently(); } A.clawMotor(false);
     await D.play(async (d) => {
-      const eye = V(ply.pos.x, 1.6, ply.pos.z), a0 = ply.yaw, a1 = Math.atan2(-(who.pos.x - eye.x), -(who.pos.z - eye.z)), dir = V(-Math.sin(a1), 0, -Math.cos(a1)), hd = V(0, 0, 0), put = (k) => { who.pos.set(eye.x + dir.x * k, 0, eye.z + dir.z * k); who.rot = Math.atan2(-dir.x, -dir.z); who.home = false; this.ai.draw(who); return m.face(hd); }; d.fov = 72; g.ui.vhs('on'); m.set('reach2'); m.head.rotation.set(0, 0, 0); put(0.95);
-      // a hand on the shoulder, and you turn round
-      A.tok(who.pos, 1); film.glitch.value = 0.2; d.setShot(eye, eye.clone().add(V(-Math.sin(a0), 0, -Math.cos(a0)))); await d.wait(0.35); const turn = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); key.color.setHex(0xffe9d0); key.angle = 0.75; const light = (i) => { key.position.copy(eye).add(V(0.3, 0.25, 0)).addScaledVector(dir, -0.1); key.target.position.copy(hd); key.intensity = i; };
-      A.stinger(0.5); await d.task(0.26, (k) => { const a = a0 + turn * k; d.look.set(eye.x - Math.sin(a) * 2, eye.y + (hd.y - eye.y) * k, eye.z - Math.cos(a) * 2); light(3 * k); }, 'in'); d.look.copy(put(0.95)); A.scream(null, 0.55);
-      // it does not hurry. It never moves while you watch, so the lights do the moving
-      for (let i = 0; i < 4; i++) { m.blend('reach2', 'grab', (i + 1) / 4); m.head.rotation.z = 0.42 * (i % 2 ? 1 : -1); d.look.copy(put(0.95 - 0.14 * i)); d.fov = 72 - i * 9; light(3.4 - i * 0.6); A.tok(who.pos, 1); film.glitch.value = 0.3 + i * 0.15; d.shake(0.8); await d.wait(0.2); key.intensity = 0; film.fade.value = 0.93; await d.wait(0.09); film.fade.value = 0; }
+      await jump.dummy(this, d, who);
       film.fade.value = 1; film.glitch.value = 0; key.intensity = 0; g.gfx._ov = null; A.thud(null, 0.8); A.tension(0); await d.wait(0.9); g.ui.titlecard('SOLD.', this.deaths > 1 ? `YOU LOOKED AWAY · ${this.deaths} TIMES NOW` : 'YOU LOOKED AWAY'); await d.wait(2.8); g.ui.titlecard(null); this.respawn(); d.fov = 72; d.setShot(V(ply.pos.x, 1.62, ply.pos.z), V(ply.pos.x - Math.sin(ply.yaw) * 3, 1.5, ply.pos.z - Math.cos(ply.yaw) * 3)); this.L.snap(d.pos); await d.wait(0.4); await d.fade(0, 1);
     }, { skippable: false, letterbox: false }); film.fade.value = 0; key.intensity = 0; this.dying = false; this.ai.hold = 3; this.say(this.deaths === 1 ? 'Everything you did is still done. Keep them in front of you. Back away if you have to.' : this.S.aOffice ? 'The office again. The chair is still spinning.' : 'The entrance again. The doors are still chained.', 4600);
   }
@@ -222,6 +218,8 @@ export class Level4 extends LevelBase {
   applyPlayers(players, me) { this.ai.apply(players, me); }
 
   // ===================================================================== per frame
+  // one you are looking at can't move, and your heart knows it
+  threats() { const m = this.menace(); return m <= 0 ? [] : this.ai.list.filter((d) => d.from <= m && d.m.root.visible).map((d) => ({ x: d.pos.x, z: d.pos.z, k: d.mine ? 0.5 : 1, r: d.mine ? 6 : 9 })); }
   danger() { return this.dying ? 0 : Math.min(1, Math.max(0.12 * Math.max(0, this.menace()), 0.95 * Math.max(0, 1 - ((this.ai.near ?? 99) - 1) / 9) * (this.menace() > 0 ? 1 : 0), (this.ai.behind || 0) * 0.8)); }
   update(dt, t) {
     const g = this.g, P = this.P, L = this.L, A = g.audio, film = g.gfx.film.uniforms, ply = g.player, S = this.S, z = this.zone(); this.time += dt; if (this.updateTweens(dt) && L.wave < -50) L.markShadows(); if (!g.net.online) this.ai.sim = true;
@@ -229,8 +227,8 @@ export class Level4 extends LevelBase {
     // the office door swings for people and shuts behind them
     { const near = S.aOffice && (Math.hypot(ply.pos.x - 5.0, ply.pos.z - OFFICE.doorZ) < 1.45 || (g.net.online && Object.entries(g.players).some(([u, q]) => u !== g.net.uid && q && q.lvl === 4 && Math.hypot((q.x || 0) - 5, (q.z || 0) - OFFICE.doorZ) < 1.45))), to = near ? 1 : 0, was = this.doorA; this.doorA += Math.sign(to - this.doorA) * Math.min(Math.abs(to - this.doorA), dt * 2.6); if (was === 0 && this.doorA > 0) A.creak(V(5, 1, -24), 0.5, 0.07, 170); if (was > 0.4 && this.doorA <= 0.4) A.thud(V(5, 1, -24), 0.35); if (this.doorA !== was) L.markShadows(); P.officePivot.rotation.y = 1.7 * this.doorA; P.officeCollider.off = this.doorA > 0.55; if (this.doorA > 0.02) L.open.add('off'); else L.open.delete('off'); }
     // pressure: the closer an unseen one is, the more the picture tightens
-    const near = this.menace() ? Math.max(0, 1 - this.ai.near / 7) : 0, b = this.ai.behind; this.glitchBase = Math.max(0, this.glitchBase - dt * 1.1); if (!g.director.active) { film.pulse.value += (Math.max(b * 0.95, near * 0.25) - film.pulse.value) * Math.min(1, dt * 5); film.glitch.value = Math.max(this.glitchBase, b > 0.5 ? 0.09 * b : 0); } if (live && b > 0.25) { this.beat = (this.beat || 0) - dt; if (this.beat <= 0) { this.beat = 1.15 - b * 0.7; A.heartbeat(1); } } A.warp = z === 'off' ? 0 : b * 0.7;
-    if (this.cue) { const on = live && b > 0.16, txt = b > 0.62 ? '▼ RIGHT BEHIND YOU ▼' : '· something is walking behind you ·'; if (on !== this._cue || txt !== this._ct) { this._cue = on; this._ct = txt; this.cue.classList.toggle('hidden', !on); this.cue.classList.toggle('behind', b > 0.62); this.cue.textContent = txt; } } if (live && b > 0.3 && !this.told.behind) { this.told.behind = true; this.say('Footsteps, behind you. Plastic on stone. <b>Turn round.</b>', 3600); }
+    const near = this.menace() ? Math.max(0, 1 - this.ai.near / 7) : 0, b = this.ai.behind; this.glitchBase = Math.max(0, this.glitchBase - dt * 1.1); if (!g.director.active) { film.pulse.value += (Math.max(b * 0.95, near * 0.25) - film.pulse.value) * Math.min(1, dt * 5); film.glitch.value = Math.max(this.glitchBase, b > 0.5 ? 0.09 * b : 0); } A.warp = z === 'off' ? 0 : b * 0.7;
+    if (this.cue) { const on = live && b > 0.16, txt = b > 0.62 ? '▼ RIGHT BEHIND YOU ▼' : '· something is walking behind you ·'; if (on !== this._cue || txt !== this._ct) { this._cue = on; this._ct = txt; this.cue.classList.toggle('hidden', !on); this.cue.classList.toggle('behind', b > 0.62); this.cue.textContent = txt; } } if (live && b > 0.3 && !this.told.behind) { this.told.behind = true; this.say('<b>Turn round.</b>', 3600); }
     // the screens
     this.fx.filming = S.aPower && z === 'off'; if (this.focus && this.focus.kind === 'cams') { const f = this.focus; f.t += dt; const n = Math.floor(f.t / 0.8); if (n >= 1 && n <= 4 && !this.camSeen.has(n - 1) && (n < 4 || S.aHF)) { this.camSeen.add(n - 1); A.keyBeep(P.screenPos); this.codeNote(); this.camPanel(); } }
     // heads in the wig shop follow you, one at a time, when you aren't looking

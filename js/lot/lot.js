@@ -114,7 +114,7 @@ function storefront({ b, M, scene }, P, solid) {
   // showroom opening x -6.5..6.5, y .55..3.3; chained doors 8.6..11.2; boarded windows
   wall(-21, -6.5, 0, H, M.stucco); wall(6.5, 8.6, 0, H, M.stucco); wall(11.2, 21, 0, H, M.stucco); wall(8.6, 11.2, 2.6, H, M.stucco);
   wall(-6.5, 6.5, 0, 0.55); wall(-6.5, 6.5, 3.3, H, M.stucco);
-  for (const x of [-21, -14, -7.0, 6.9, 11.7, 17, 20.5]) b.add(boxMesh(M.brick, x, x + 0.5, 0, H + 0.15, z, z + 0.16));
+  for (const x of [-20.98, -14, -7.0, 6.9, 11.7, 17, 20.5]) b.add(boxMesh(M.brick, x, x + 0.5, 0, H + 0.15, z, z + 0.16));
   b.add(boxMesh(M.concrete, -21.2, 21.2, H, H + 0.28, z - 0.6, z + 0.3)); // coping
   solid(-21.5, 21.5, z - 5, z + 0.18, 6);
   // sidewalk + painted curb
@@ -135,20 +135,20 @@ function storefront({ b, M, scene }, P, solid) {
   // showroom: the living room from level one, for sale
   const zi = z - 0.2, zb = z - 4.2, box = (m, ...a) => b.add(boxMesh(m, ...a));
   boxFaces(b, -6.5, 6.5, 0.4, 3.4, zb, zb, { pz: M.wallpaper }, {}); boxFaces(b, -6.5, 6.5, 0.4, 0.4, zb, zi, { py: M.carpet }, {});
-  boxFaces(b, -6.5, 6.5, 3.4, 3.4, zb, zi, { ny: M.stucco }, {}); boxFaces(b, -6.5, -6.5, 0.4, 3.4, zb, zi, { px: M.wallpaper }, {}); boxFaces(b, 6.5, 6.5, 0.4, 3.4, zb, zi, { nx: M.wallpaper }, {});
+  boxFaces(b, -6.5, 6.5, 3.4, 3.4, zb, zi, { ny: M.stucco }, {}); boxFaces(b, -6.496, -6.496, 0.4, 3.4, zb, zi, { px: M.wallpaper }, {}); boxFaces(b, 6.496, 6.496, 0.4, 3.4, zb, zi, { nx: M.wallpaper }, {});
   const sofa = new THREE.Group(); for (const [w, h, d, x, y, zz] of [[2.3, 0.34, 0.95, 0, 0.24, 0], [2.3, 0.6, 0.26, 0, 0.62, -0.38], [0.24, 0.56, 0.95, -1.12, 0.36, 0], [0.24, 0.56, 0.95, 1.12, 0.36, 0], [0.98, 0.17, 0.68, -0.5, 0.48, 0.1], [0.98, 0.17, 0.68, 0.5, 0.48, 0.1]]) sofa.add(mesh(rbox(w, h, d, 0.08, 3, 2), M.couch, x, y, zz));
-  sofa.position.set(-0.6, 0.4, zb + 1.1); b.addObject(sofa);
+  for (const x of [-1.12, 1.12]) for (const zz of [-0.38, 0.38]) sofa.add(mesh(cyl(0.035, 0.025, 0.1, 10), M.woodDark, x, 0.04, zz)); sofa.position.set(-0.6, 0.4, zb + 1.1); b.addObject(sofa);
   box(M.woodDark, -1.4, 0.2, 0.78, 0.83, zb + 1.95, zb + 2.55); for (const x of [-1.35, 0.1]) for (const zz of [zb + 2.0, zb + 2.48]) box(M.woodDark, x, x + 0.06, 0.4, 0.78, zz, zz + 0.05);
   b.add(mesh(cyl(0.16, 0.18, 0.03, 20), M.brass, 1.75, 0.42, zb + 0.9)); b.add(mesh(cyl(0.012, 0.012, 1.4, 8), M.brass, 1.75, 1.1, zb + 0.9));
   P.shadeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, 0.85), side: THREE.DoubleSide });
-  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.27, 0.34, 28, 1, true), P.shadeMat); shade.position.set(1.75, 1.92, zb + 0.9); scene.add(shade);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.27, 0.34, 28, 1, true), P.shadeMat); shade.position.set(1.75, 1.92, zb + 0.9); scene.add(shade); for (const a of [0, PI / 2]) b.add(mesh(cyl(0.003, 0.003, 0.4, 5), M.brass, 1.75, 1.9, zb + 0.9, PI / 2, 0, a)); b.add(mesh(cyl(0.012, 0.012, 0.14, 8), M.brass, 1.75, 1.84, zb + 0.9));
   box(M.woodDark, 3.4, 4.7, 0.4, 0.95, zb + 0.5, zb + 1.05); b.add(mesh(rbox(0.86, 0.66, 0.5, 0.05, 3), M.plasticBlack, 4.05, 1.28, zb + 0.75));
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; P.storeTvCtx = cv.getContext('2d'); P.storeTvTex = new THREE.CanvasTexture(cv); P.storeTvTex.colorSpace = THREE.SRGBColorSpace;
   P.storeTv = crtMaterial(P.storeTvTex); P.storeTv.uniforms.bright.value = 1.6;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.5), P.storeTv); scr.position.set(4.05, 1.29, zb + 1.006); scene.add(scr);
   // price tags and window glass
   const sale = panel(512, 256, (x, w, h) => { x.fillStyle = '#d9cfa8'; x.fillRect(0, 0, w, h); x.fillStyle = '#8a1a12'; x.textAlign = 'center'; x.font = 'bold 74px Impact, "Arial Narrow", sans-serif'; x.fillText('EVERYTHING', w / 2, 104); x.fillText('MUST GO', w / 2, 186); x.font = '24px "Special Elite", serif'; x.fillText('(so must you)', w / 2, 228); weather(x, w, h, 0.8, 6); });
-  const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: sale, roughness: 0.9, side: THREE.DoubleSide })); sm.position.set(-4.4, 2.3, z - 0.17); sm.rotation.z = 0.05; scene.add(sm);
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: sale, roughness: 0.9, side: THREE.DoubleSide })); sm.position.set(-4.4, 2.3, z - 0.112); sm.rotation.z = 0.05; scene.add(sm);
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.75), M.glass); glass.position.set(0, 1.92, z - 0.1); glass.renderOrder = 3; glass.userData.noAO = true; scene.add(glass);
   for (const x of [-6.5, -2.2, 2.1, 6.42]) box(M.galv, x, x + 0.08, 0.55, 3.3, z - 0.14, z - 0.04); box(M.galv, -6.5, 6.5, 0.55, 0.63, z - 0.14, z - 0.02); box(M.galv, -6.5, 6.5, 3.22, 3.3, z - 0.14, z - 0.04);
 
@@ -267,7 +267,7 @@ function booth({ b, M, scene }, P, solid) {
   b.add(mesh(rbox(2.7, 0.2, 2.9, 0.06, 2, 1 / 1.6), M.metalGrey, 7, 2.42, 18.6)); w(x0, x1, 2.2, 2.32, z0, z1, M.metalGrey);
   for (const [gw, x, z, r] of [[2.1, 7, z1 - 0.04, 0], [2.3, x0 + 0.04, 18.6, PI / 2], [2.3, x1 - 0.04, 18.6, PI / 2], [1.0, x0 + 0.52, z0 + 0.04, 0]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(gw, 1.16), new THREE.MeshPhysicalMaterial({ color: 0x9fb0b0, transparent: true, opacity: 0.16, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false })); g.position.set(x, 1.63, z); g.rotation.y = r; g.renderOrder = 3; g.userData.noAO = true; scene.add(g); }
   // counter, stool, papers, charger
-  w(x0 + 0.1, x1 - 0.1, 0.98, 1.03, z1 - 0.75, z1 - 0.1, M.woodDark); b.add(mesh(cyl(0.17, 0.17, 0.05, 16), M.plasticRed, 6.5, 0.75, 18.7)); b.add(mesh(cyl(0.025, 0.03, 0.55, 8), M.steel, 6.5, 0.44, 18.7));
+  w(x0 + 0.1, x1 - 0.1, 0.98, 1.03, z1 - 0.75, z1 - 0.07, M.woodDark); b.add(mesh(cyl(0.17, 0.17, 0.05, 16), M.plasticRed, 6.5, 0.75, 18.7)); b.add(mesh(cyl(0.025, 0.03, 0.55, 8), M.steel, 6.5, 0.44, 18.7));
   for (let i = 0; i < 5; i++) b.add(mesh(new THREE.BoxGeometry(0.21, 0.004, 0.28), M.paper, 6.3 + i * 0.07, 1.035 + i * 0.005, 19.3 + (i % 2) * 0.05, 0, i * 0.4, 0));
   const pivot = new THREE.Group(); pivot.position.set(6.97, 0, z0 + 0.04); pivot.add(boxMesh(M.metalGrey, 0, 0.9, 0.17, 2.2, -0.025, 0.025)); pivot.add(boxMesh(M.carGlass, 0.14, 0.76, 1.15, 2.0, -0.03, 0.03)); pivot.add(mesh(rbox(0.12, 0.025, 0.05, 0.01, 1), M.chrome, 0.8, 1.02, -0.05)); scene.add(pivot);
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: 0x220202 })); led.position.set(6.88, 1.28, z0 - 0.02); scene.add(led);
@@ -281,12 +281,12 @@ function booth({ b, M, scene }, P, solid) {
 // ------------------------------------------------------------------ the sliding gate + ticket reader
 function gate({ b, M, scene, colliders }, P, solid) {
   const g = new THREE.Group(), w = GATE.x1 - GATE.x0, s = M.chain.userData.uv;
-  const mk = (geo, mat, x, y, z, rz = 0) => { const m = mesh(geo, mat, x, y, z, 0, 0, rz); g.add(m); };
+  const mk = (geo, mat, x, y, z, rz = 0, rx = 0) => { const m = mesh(geo, mat, x, y, z, rx, 0, rz); g.add(m); };
   const net = new THREE.Mesh(faceGeo(V(0, 0.2, 0), V(1, 0, 0), V(0, 1, 0), w, 2.7, s), M.chain); net.castShadow = true; g.add(net);
   for (const y of [0.18, 1.5, 2.92]) mk(cyl(0.04, 0.04, w, 8), M.galv, w / 2, y, 0, PI / 2); for (let i = 0; i <= 4; i++) mk(cyl(0.035, 0.035, 2.78, 8), M.galv, (w * i) / 4, 1.54, 0);
-  for (const x of [0.6, w - 0.6]) mk(cyl(0.09, 0.09, 0.06, 14), M.rubber, x, 0.09, 0);
+  for (const x of [0.6, w - 0.6]) { mk(cyl(0.09, 0.09, 0.05, 18), M.rubber, x, 0.09, 0, 0, PI / 2); for (const s of [-1, 1]) mk(new THREE.BoxGeometry(0.05, 0.16, 0.008), M.galv, x, 0.14, s * 0.03); }
   const warn = panel(512, 256, (x, W, H) => { x.fillStyle = '#c7a21c'; x.fillRect(0, 0, W, H); x.fillStyle = '#15120c'; x.font = 'bold 60px Impact, "Arial Narrow", sans-serif'; x.textAlign = 'center'; x.fillText('EXIT PASS', W / 2, 96); x.fillText('REQUIRED', W / 2, 162); x.font = '27px "Special Elite", serif'; x.fillText('gate is LOUD — be ready to leave', W / 2, 214); weather(x, W, H, 0.7, 21); });
-  const wm = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65), new THREE.MeshStandardMaterial({ map: warn, roughness: 0.6 })); wm.position.set(w / 2, 1.75, -0.05); wm.rotation.y = PI; g.add(wm);
+  const wm = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65), new THREE.MeshStandardMaterial({ map: warn, roughness: 0.6 })); wm.position.set(w / 2, 1.75, -0.04); for (const x of [-0.45, 0.45]) for (const y of [-0.22, 0.22]) mk(cyl(0.007, 0.007, 0.05, 6), M.galv, w / 2 + x, 1.75 + y, -0.022, 0, PI / 2); wm.rotation.y = PI; g.add(wm);
   g.position.set(GATE.x0, 0, GATE.z); scene.add(g);
   b.add(boxMesh(M.rust, GATE.x0 - 6, GATE.x1, 0, 0.03, GATE.z - 0.04, GATE.z + 0.04)); // track
   const collider = { x0: GATE.x0 - 0.1, x1: GATE.x1 + 0.1, z0: GATE.z - 0.2, z1: GATE.z + 0.2 }; colliders.push(collider);
@@ -338,7 +338,7 @@ function clutter({ b, M, scene }, P, solid) {
     const g = new THREE.Group(), w = (x0, x1, y0, y1, z0, z1, m = M.galv) => g.add(boxMesh(m, x0, x1, y0, y1, z0, z1)), t = 0.007;
     for (let i = 0; i <= 8; i++) { const z = -0.42 + i * 0.105; for (const s of [-1, 1]) w(s * 0.26 - t / 2, s * 0.26 + t / 2, 0.52, 0.98, z, z + t); w(-0.26, 0.26, 0.52, 0.52 + t, z, z + t); }
     for (let i = 0; i <= 5; i++) { const x = -0.26 + i * 0.104, y = 0.52 + i * 0.092; w(x, x + t, 0.52, 0.98, -0.42, -0.42 + t); w(x, x + t, 0.52, 0.98, 0.42, 0.42 + t); w(x, x + t, 0.52, 0.52 + t, -0.42, 0.42); for (const s of [-1, 1]) w(s * 0.26 - t / 2, s * 0.26 + t / 2, y, y + t, -0.42, 0.42); for (const s of [-1, 1]) w(-0.26, 0.26, y, y + t, s * 0.42, s * 0.42 + t); }
-    for (const s of [-1, 1]) { w(s * 0.24 - 0.012, s * 0.24 + 0.012, 0.12, 0.15, -0.4, 0.46); w(s * 0.24 - 0.012, s * 0.24 + 0.012, 0.13, 1.02, 0.44, 0.465); w(s * 0.24 - 0.012, s * 0.24 + 0.012, 0.13, 0.53, -0.3, -0.275); for (const z of [-0.36, 0.42]) g.add(mesh(cyl(0.055, 0.055, 0.025, 12), M.rubber, s * 0.24, 0.056, z, 0, 0, PI / 2)); }
+    for (const s of [-1, 1]) { w(s * 0.24 - 0.012, s * 0.24 + 0.012, 0.12, 0.15, -0.4, 0.46); w(s * 0.24 - 0.012, s * 0.24 + 0.012, 0.13, 1.03, 0.44, 0.495); w(s * 0.24 - 0.012, s * 0.24 + 0.012, 0.13, 0.53, -0.3, -0.275); for (const z of [-0.36, 0.42]) g.add(mesh(cyl(0.055, 0.055, 0.025, 12), M.rubber, s * 0.24, 0.056, z, 0, 0, PI / 2)); }
     g.add(mesh(cyl(0.016, 0.016, 0.56, 8), M.plasticRed, 0, 1.03, 0.5, 0, 0, PI / 2)); return g;
   };
   for (const [x, z, r, tip] of [[-4.2, -18.2, 0.4], [-3.55, -18.35, 0.42], [-2.9, -18.5, 0.4], [6.4, -14.1, 2.1], [-9.2, 1.9, 1.2, 1], [15.6, -1.0, 2.6], [-17.8, 14.4, 0.2, 1], [3.8, 15.9, 1.9]]) {

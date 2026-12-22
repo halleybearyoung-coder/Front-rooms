@@ -32,11 +32,11 @@ export function buildHouse(ctx) {
   };
 
   // ---------------- floors & ceilings
-  const floor = (r, mat) => b.addGeo(faceGeo(V(r.x0 - T / 2, 0, r.z1 + T / 2), V(1, 0, 0), V(0, 0, -1), r.x1 - r.x0 + T, r.z1 - r.z0 + T, mat.userData.uv), mat, { cast: false });
+  const floor = (r, mat, y = 0) => b.addGeo(faceGeo(V(r.x0 - T / 2, y, r.z1 + T / 2), V(1, 0, 0), V(0, 0, -1), r.x1 - r.x0 + T, r.z1 - r.z0 + T, mat.userData.uv), mat, { cast: false });
   const ceil = (x0, x1, z0, z1, mat, y = H) => b.addGeo(faceGeo(V(x0, y, z0), V(1, 0, 0), V(0, 0, 1), x1 - x0, z1 - z0, mat.userData.uv), mat, { cast: true });
   floor(ROOMS.living, M.carpet);
-  floor(ROOMS.foyer, M.floorWood);
-  floor(ROOMS.dining, M.floorWood2);
+  floor(ROOMS.foyer, M.floorWood, 0.002);
+  floor(ROOMS.dining, M.floorWood2, 0.004);
   ceil(-7.1, 3.0, -4.1, 4.1, M.ceiling);
   ceil(3.0, 10.1, -7.1, -1.0, M.ceilingD);
   ceil(3.0, STAIRS.x0, -1.0, 4.1, M.ceilingF);
@@ -66,8 +66,8 @@ export function buildHouse(ctx) {
   W({ axis: 'x', at: STAIRS.x0, from: -1, to: 1, neg: 'foyer', pos: 'closet', openings: [{ a: -0.55, b: 0.35, y0: 0, y1: 1.9, kind: 'door' }], h: H, t: 0.1 });
   boxFaces(b, STAIRS.x0, 8, 0, 1.68, 0.95, 1.05, { nz: M.closet }, {});
   // closet inner walls
-  boxFaces(b, STAIRS.x0 + 0.05, 7.92, 0, H, -0.92, -0.92, { pz: M.closet }, {});
-  boxFaces(b, 7.92, 7.92, 0, H, -1, 1, { nx: M.closet }, {});
+  boxFaces(b, STAIRS.x0 + 0.05, 7.92, 0, H, -0.916, -0.916, { pz: M.closet }, {});
+  boxFaces(b, 7.916, 7.916, 0, H, -1, 1, { nx: M.closet }, {});
   colliders.push(box2(STAIRS.x0 + 0.05, 8.2, -1.1, 3.75));
 
   // ---------------- stairs

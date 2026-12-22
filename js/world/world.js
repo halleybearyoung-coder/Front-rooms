@@ -39,7 +39,7 @@ export async function buildWorld(gfx, progress) {
   const V3 = (p, y = 0) => new THREE.Vector3(p.x, p.y + y, p.z), warm = new THREE.Color(1, 0.66, 0.34);
   const glows = [[P.lamp.pos, 2.2, 0.2, () => lights.levels.lamp], [P.fan.pos, 1.9, 0.13, () => lights.levels.fan], [P.pendant.pos, 1.3, 0.12, () => lights.levels.pendant], [P.dining.lightPos, 1.7, 0.12, () => lights.levels.chand], [P.fire.lightPos, 1.6, 0.2, () => lights.fireLevel ?? 1]].map(([p, size, k, lv]) => ({ s: glowSprite(scene, V3(p), warm, size), k, lv }));
   glows.push({ s: glowSprite(scene, V3(P.tv.pos, 0).add(new THREE.Vector3(0, 0, 0.12)), new THREE.Color(0.55, 0.68, 1), 1.5), k: 0.14, lv: () => lights.tvLevel });
-  const hide = [fx.dust, fx.beam, ...fx.shafts.map((s) => s.mesh)]; scene.traverse((o) => { if (o.isMesh && (o.material === M.floorWood || o.material === M.floorWood2)) hide.push(o); });
+  fx.halos = glows; const hide = [fx.dust, fx.beam, ...fx.shafts.map((s) => s.mesh)]; scene.traverse((o) => { if (o.isMesh && (o.material === M.floorWood || o.material === M.floorWood2)) hide.push(o); });
   const baseUpdate = fx.update.bind(fx); fx.update = (dt, t, cam, torch) => { baseUpdate(dt, t, cam, torch); for (const g of glows) { const d = g.s.position.distanceTo(cam.position); g.s.material.opacity = g.k * Math.min(1, g.lv() || 0) * Math.min(1, Math.max(0, d - 0.7) / 2.5); } };
   fx.hideInReflection = hide; let Q = gfx.q; fx.renderReflection = (renderer, camera, pr) => refl.render(renderer, scene, camera, Q.reflect * 0.8, pr, hide);
   const setQuality = (q) => {

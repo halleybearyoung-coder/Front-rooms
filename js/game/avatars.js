@@ -62,7 +62,7 @@ export class Avatars {
       const step = before.distanceTo(a.g.position); if (step > 1e-3) moving = true;
       // walk cycle driven by how far they actually moved
       a.walk += step * 4.4; a.stride += (Math.min(1, step / Math.max(dt, 1e-3) / 1.6) - a.stride) * Math.min(1, dt * 8); const sw = Math.sin(a.walk) * 0.62 * a.stride;
-      a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -sw * 0.7; a.arms[0].userData.el.rotation.x = 0.22 + 0.3 * a.stride; a.arms[1].rotation.x = 0.25 + a.pitch * 0.5 + sw * 0.08; a.g.position.y = Math.abs(Math.cos(a.walk)) * 0.022 * a.stride; a.target.y = 0;
+      a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -sw * 0.7; a.arms[0].userData.el.rotation.x = 0.22 + 0.3 * a.stride; a.arms[1].rotation.x = 0.25 + a.pitch * 0.5 + sw * 0.08; a.gy = (a.gy || 0) + ((this.groundAt ? this.groundAt(a.g.position.x, a.g.position.z) : 0) - (a.gy || 0)) * k; a.g.position.y = a.gy + Math.abs(Math.cos(a.walk)) * 0.022 * a.stride; a.target.y = a.g.position.y;
       a.lens.material.color.setRGB(...(a.flash ? [8, 7, 5.4] : [0.05, 0.05, 0.04]));
       let dy = a.yaw - a.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       a.g.rotation.y += dy * k;

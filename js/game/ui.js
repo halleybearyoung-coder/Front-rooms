@@ -47,6 +47,10 @@ export class UI {
     this.subtitle(text);
     this._sayT = setTimeout(() => this.subtitle(null), ms);
   }
+  // what somebody in the room just said, and which way to look for them
+  heard(name, color, text, side, secs) {
+    const h = this.el.heard || (this.el.heard = $('heard')); if (!h || this.mute) return; h.innerHTML = `${side === 'l' ? '<i>◀</i>' : side === 'b' ? '<i>▼</i>' : ''}<b style="color:${color}">${name}</b>${text}${side === 'r' ? '<i>▶</i>' : ''}`; h.classList.add('on'); clearTimeout(this._heardT); this._heardT = setTimeout(() => h.classList.remove('on'), secs * 1000 + 900);
+  }
   titlecard(big, small = '') {
     const t = this.el.title;
     if (big === null) { t.classList.remove('on'); return; }

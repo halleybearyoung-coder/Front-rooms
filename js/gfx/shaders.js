@@ -27,17 +27,20 @@ export const FilmShader = {
     sat: { value: 0.92 },
     warmth: { value: 0 },
     pulse: { value: 0 },
+    beat: { value: 0 },     // your heart, on the beat
     wet: { value: 0 },      // rain on the lens
     halation: { value: 0.55 },
     sharpen: { value: 0.32 },
     tintLo: { value: new THREE.Vector3(-0.004, 0.006, 0.014) },
     tintHi: { value: new THREE.Vector3(1.06, 1.0, 0.9) },
     contrast: { value: 0.16 },
+    jolt: { value: 0 }, neg: { value: 0 }, // what a jumpscare does to the picture
+    shut: { value: 0 },     // the edges of what you can see, closing in
     vel: { value: new THREE.Vector2() }, // motion blur
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, wet, halation, sharpen, contrast; uniform vec2 res, vel; uniform vec3 tintLo, tintHi, flashTint;
+    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, beat, wet, halation, sharpen, contrast, shut; uniform vec2 res, vel; uniform float jolt, neg; uniform vec3 tintLo, tintHi, flashTint;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     float lum(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
@@ -58,7 +61,7 @@ export const FilmShader = {
     }
     void main(){
       vec2 cc = vUv - 0.5; float r2 = dot(cc,cc);
-      vec2 uv = 0.5 + cc*(1.0 + distort*r2 + pulse*0.04*r2);
+      vec2 uv = 0.5 + cc*(1.0 + distort*r2 + pulse*0.04*r2 + beat*0.045*r2);
       vec2 frame = uv; vec3 drop = vec3(0.0);
       if (wet > 0.01) { drop = lensDrops(uv); uv += drop.xy; }
       float row = floor(uv.y*90.0);
@@ -67,7 +70,7 @@ export const FilmShader = {
       float tl = fract(time*0.11 + 0.3);
       float trk = smoothstep(0.035, 0.0, abs(uv.y - tl)) * (0.10 + glitch);
       uv.x += trk * 0.012 * sin(uv.y*500.0 + time*50.0);
-      vec2 dir = cc * (aberration + glitch*0.008 + pulse*0.004) * 2.0;
+      vec2 dir = cc * (aberration + glitch*0.008 + pulse*0.004 + beat*0.0035) * 2.0;
       vec2 px = 1.0/res; vec3 col, c0 = texture2D(tDiffuse, uv).rgb;
       col = vec3(texture2D(tDiffuse, uv + dir).r, c0.g, texture2D(tDiffuse, uv - dir).b);
       // light unsharp mask puts back the detail the lens and the resolve took
@@ -77,6 +80,8 @@ export const FilmShader = {
       float sp = length(vel); if (sp > 0.0012) { vec3 mb = col; float j0 = hash(uv*res*1.7) - 0.5; for (int i=0;i<6;i++) mb += texture2D(tDiffuse, uv + vel*((float(i)+0.5+j0)/6.0-0.5)).rgb; col = mix(col, mb/7.0, smoothstep(0.0012, 0.006, sp)); }
       // halation: bright areas bleed a warm red ring into the film base
       if (halation > 0.0) { vec3 hal = vec3(0.0); float j = hash(uv*res)*6.283; for (int i=0;i<8;i++){ float a = j + float(i)*0.7854, rad = i%2==0 ? 0.0075 : 0.017; vec3 s = texture2D(tDiffuse, uv + vec2(cos(a)*res.y/res.x, sin(a))*rad).rgb; hal += max(s - 0.62, 0.0); } col += hal*vec3(0.34,0.10,0.035)*halation*0.42; }
+      // the picture being hit from behind: everything smears outwards, the colours come apart and the shadows go red
+      if (jolt > 0.004) { vec3 zb = vec3(0.0); float jj = hash(uv*res*0.7 + time); for (int i=0;i<7;i++) { float z = (float(i) + jj)/7.0*jolt*0.17*(0.25 + 2.2*r2); vec3 s = texture2D(tDiffuse, uv - cc*z).rgb; zb += vec3(s.r, texture2D(tDiffuse, uv - cc*(z*1.25 + 0.006*jolt)).gb); } zb /= 7.0; col = mix(col, max(zb, col*0.55), min(1.0, jolt*1.3)); float jl = lum(col); col = mix(col, col*col*(3.0 - 2.0*col)*1.25, jolt*0.6); col = mix(col, vec3(jl*1.15, col.g*0.72, col.b*0.68), jolt*0.45); }
       col += trk * 0.05;
       float l = lum(col);
       col = mix(vec3(l), col, sat);
@@ -88,10 +93,12 @@ export const FilmShader = {
       col *= 1.0 - scan * (0.5 + 0.5*sin(gl_FragCoord.y*3.14159));
       float g = hash(uv*res + fract(time*7.13)*91.7) - 0.5;
       col += g * grain * (1.0 - l*0.5) * (1.0 + glitch*2.0);
-      float v = smoothstep(0.98, 0.25, length(cc)*1.15);
-      col *= mix(1.0, v, vignette);
+      float v = smoothstep(0.98 - shut*0.26, 0.25 - shut*0.2, length(cc)*1.15);
+      col *= mix(1.0, v, min(1.0, vignette + shut*0.3));
       col *= 1.0 - pulse*0.35*(1.0 - v);
+      col = mix(col, col*vec3(0.62, 0.16, 0.13) + vec3(0.030, 0.0, 0.0), beat*0.85*smoothstep(0.30, 0.74, length(cc)));
       if (frame.x < 0.0 || frame.x > 1.0 || frame.y < 0.0 || frame.y > 1.0) col = vec3(0.0);
+      if (neg > 0.0) { float nl = 1.0 - lum(col); col = mix(col, vec3(nl*nl*0.42 + 0.02, nl*nl*nl*0.10, nl*nl*nl*0.08), neg); }
       col = mix(col, flashTint, flash);
       col = mix(col, vec3(0.0), fade);
       gl_FragColor = vec4(col, 1.0);

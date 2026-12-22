@@ -61,6 +61,7 @@ export class Lighting {
     this.fan = this.point(0xffc993, 0, 12, P.fan.pos, 512);
     this.pendant = this.point(0xffc386, 0, 10, P.pendant.pos, 512);
     this.chand = this.point(0xffb877, 0, 11, P.dining.lightPos, 512);
+    { const g = P.pendant.glass, m = g.material, c = (g.material = m.clone()); for (const k of ['onBeforeCompile', 'customProgramCacheKey']) if (Object.prototype.hasOwnProperty.call(m, k)) c[k] = m[k]; } // the two of them can be on or off separately
     this.closet = new THREE.PointLight(0xffd7a0, 0, 2.6, 2);
     this.closet.position.copy(P.closet.bulbPos);
     scene.add(this.closet);
@@ -155,17 +156,17 @@ export class Lighting {
     P.fire.ember.emissiveIntensity = (0.8 + 0.2 * f) * (this.fireLevel ?? 1);
     // mains fixtures
     const fanK = L.fan * jitter(2, 0.9), penK = L.pendant * jitter(3, 0.9), chK = L.chand * jitter(4, 0.9);
-    this.fan.intensity = 16 * fanK;
+    this.fan.intensity = this.fanAt ?? 16 * fanK; // (borrowed as the cutscene light when the house has none of its own)
     this.pendant.intensity = 9 * penK;
     this.chand.intensity = 12 * chK;
     this.closet.intensity = 1.2 * L.closet;
-    M.fixtureGlass.emissiveIntensity = 1.4 * Math.max(fanK, penK);
+    M.fixtureGlass.emissiveIntensity = 1.4 * fanK; P.pendant.glass.material.emissiveIntensity = 1.4 * penK;
     P.fan.bulb.material = fanK > 0.05 ? M.bulb : M.bulbOff;
     P.pendant.bulb.material = penK > 0.05 ? M.bulb : M.bulbOff;
     P.closet.bulb.material = L.closet > 0.05 ? M.bulb : M.bulbOff;
     for (const b of P.dining.bulbs) b.material = chK > 0.05 ? M.bulb : M.bulbOff;
     // kitchen light under the door buzzes
-    const kz = Math.sin(t * 50) > 0.97 || Math.sin(t * 0.9) > 0.98 ? 0.2 : 1;
+    const kz = this.kitchenOff ? 0 : Math.sin(t * 50) > 0.97 || Math.sin(t * 0.9) > 0.98 ? 0.2 : 1;
     this.kitchen.intensity = 0.22 * kz;
     P.kitchen.gapMat.color.setRGB(1.6 * kz, 2.2 * kz, 2.6 * kz);
     P.kitchen.spillMat.opacity = kz;

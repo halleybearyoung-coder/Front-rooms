@@ -13,7 +13,10 @@ export const AIR = {
   4: { spot: 0.02, torch: 0.005, point: 0.0018, clump: 0.6, far: 18 },
   5: { spot: 0.02, torch: 0.0045, point: 0.0055, clump: 0.7, far: 16 },
   6: { spot: 0.0045, torch: 0.0040, point: 0.0011, clump: 0.6, far: 26 },
-  7: { spot: 0.0060, torch: 0.0052, point: 0.0030, clump: 0.7, far: 26 },
+  7: { spot: 0.0050, torch: 0.0060, point: 0.0046, clump: 0.6, far: 28 },
+  8: { spot: 0.0100, torch: 0.0050, point: 0.0030, clump: 0.6, far: 18 },  // pipe smoke and lamp oil
+  9: { spot: 0.0120, torch: 0.0045, point: 0.0022, clump: 0.7, far: 34 },  // a hundred years of velvet
+  10: { spot: 0.0110, torch: 0.0060, point: 0.0030, clump: 0.9, far: 14 },  // plaster dust. Thin enough to see what is coming
 };
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const NOISE = `float ah(vec3 p){ p = fract(p*vec3(0.1031,0.1030,0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
@@ -71,7 +74,7 @@ export class Air {
   update(dt, t, lights, cam, torch) {
     this.t = t; if (!this.on || !this.scene) { this.nearK = 1; return; } const K = AIR[this.no] || AIR[1], U = this.march.uniforms; U.time.value = t; U.far.value = K.far; U.clump.value = K.clump; this.torch = torch;
     if (!this.list) { this.list = []; this.scene.traverse((o) => { if (o.isPointLight && !o.userData.bounce && !o.userData.noAir) this.list.push(o); }); }
-    const put = (i, l, k, mesh) => { const C = U.sC.value[i]; if (!l || l.intensity * k < 0.01) { C.set(0, 0, 0); return; } const isT = l === lights.torch; C.set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * k * (isT ? K.torch : K.spot)); U.sP.value[i].copy(l.position); U.sD.value[i].copy(l.target.position).sub(l.position).normalize(); U.sA.value[i].set(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)), l.decay, l.distance || 60); const m = l.castShadow && l.shadow.map; U.sS.value[i] = m ? (isT && l.map ? 2 : 1) : 0; U[`sT${i}`].value = m ? l.shadow.map.texture : this.white; if (m) U.sM.value[i].copy(l.shadow.matrix); if (isT && l.map) U.cookie.value = l.map; void mesh; };
+    const put = (i, l, k, mesh) => { const C = U.sC.value[i]; if (!l || l.intensity * k < 0.01) { C.set(0, 0, 0); return; } const isT = l === lights.torch; C.set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * k * (isT ? K.torch * 0.36 : K.spot)); U.sP.value[i].copy(l.position); U.sD.value[i].copy(l.target.position).sub(l.position).normalize(); U.sA.value[i].set(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)), l.decay, l.distance || 60); const m = l.castShadow && l.shadow.map; U.sS.value[i] = m ? (isT && l.map ? 2 : 1) : 0; U[`sT${i}`].value = m ? l.shadow.map.texture : this.white; if (m) U.sM.value[i].copy(l.shadow.matrix); if (isT && l.map) U.cookie.value = l.map; void mesh; };
     put(0, lights.torch, 1);
     const c = cam.position, cand = []; const offer = (l, mat) => { if (l && l.visible && l.intensity > 0.05) cand.push([l, l.position.distanceTo(c) - (this.fades.has(l) ? 2 : 0), mat]); }; for (const L of lights.lamps || []) offer(L.spot, L.beamMat); offer(lights.cart); offer(lights.street); if (lights.key && lights.key.castShadow) offer(lights.key); for (const r of lights.remoteTorches || []) offer(r);
     cand.sort((a, b) => a[1] - b[1]); const want = cand.slice(0, SPOTS - 1).map((x) => x[0]); for (const l of want) if (!this.fades.has(l) && this.fades.size < SPOTS - 1) this.fades.set(l, 0); let i = 1;

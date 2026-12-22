@@ -1,0 +1,39 @@
+// Builds the cannery as its own scene, and runs everything in it that moves by itself: the fog, the sea, the overhead rail,
+// the belt and its tins, the steam, the strips in the cold store door.
+import * as THREE from 'three';
+import { Batcher, V, mesh } from '../gfx/builder.js';
+import { PierFX } from '../pier/fx.js';
+import { makeCanneryMaterials } from './materials.js';
+import { buildCannery, fishGeo, RAIL, BELT, inHall, zoneOf } from './cannery.js';
+import { CanneryLighting } from './lighting.js';
+import { hungCoat } from './crew.js';
+
+const tick = () => new Promise((r) => setTimeout(r, 0)), PI = Math.PI;
+class CanneryFX extends PierFX {
+  constructor(ctx, P, lights) {
+    super(ctx, P, lights); const lamps = [[-6.6, 4.8, -3.2, 1, 0.55, 0.2, 6], [8.6, 4.8, 5, 1, 0.55, 0.2, 5], [-2.6, 4.8, 9.4, 1, 0.55, 0.2, 6]]; this.seaL.forEach((s, i) => { const q = lamps[i]; if (q) s.splice(0, 7, ...q); else s[6] = 0; this.seaU.lp.value[i].set(s[0], s[1], s[2]); });
+    this.speed = 0; this.run = 0; this.roll = 0; this.s0 = 0; this.jamK = 1; this.steamT = 0; const n = (this.hooks = 30), lite = this.lite, M = ctx.M, inst = (g, m, c) => { const q = new THREE.InstancedMesh(g, m, c); q.castShadow = !lite; q.receiveShadow = true; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.userData.dynamic = true; this.scene.add(q); return q; };
+    const hk = new THREE.TorusGeometry(0.055, 0.011, 6, 14, PI * 1.5); hk.rotateZ(PI * 0.75); hk.translate(0, -0.62, 0); this.hookI = inst(hk, M.iron, n); this.chainI = inst(new THREE.CylinderGeometry(0.009, 0.009, 0.7, 5).translate(0, -0.22, 0), M.iron, n); this.trolley = inst(new THREE.BoxGeometry(0.13, 0.09, 0.16).translate(0, 0.14, 0), M.rust, n);
+    const f1 = fishGeo(1.25, 0.17, 0.1, lite); f1.rotateX(PI / 2); f1.translate(0, -1.3, 0); const f2 = fishGeo(0.85, 0.15, 0.08, lite); f2.rotateX(PI / 2); f2.translate(0, -1.08, 0); this.loads = Array.from({ length: n }, (_, i) => (i % 5 === 2 ? 'coat' : i % 7 === 4 ? null : i % 3 ? 'f1' : 'f2')); const cnt = (k) => this.loads.filter((x) => x === k).length; this.fishI = { f1: inst(f1, M.fish, cnt('f1')), f2: inst(f2, M.fish, cnt('f2')) }; this.coats = this.loads.map((k) => { if (k !== 'coat') return null; const g = hungCoat(M, lite); this.scene.add(g); return g; }); this.pegCoats = P.pegs.map((p, i) => { const g = hungCoat(M, lite, i + 3); g.position.set(p.x, p.y + 0.0, p.z); g.rotation.y = p.ry; this.scene.add(g); return g; });
+    this.tins = inst(P.tinGeo, P.tinMat, lite ? 60 : 170); this.tinAt = Array.from({ length: this.tins.count }, (_, i) => [((i * 0.618) % 1) * 0.86 - 0.43, i / this.tins.count, Math.random() * 6]); this.bigFish = mesh(fishGeo(1.9, 0.3, 0.19, lite), M.fish); this.bigFish.rotation.set(0, PI / 2 + 0.55, PI / 2 - 0.2, 'YXZ'); this.bigFish.visible = false; this.bigFish.userData.dynamic = true; this.scene.add(this.bigFish); this.lineMove(0); const pool = new THREE.Mesh(new THREE.PlaneGeometry(170, 130), this.sea.material); pool.rotation.x = -PI / 2; pool.position.set(0, P.poolY, -92); pool.userData.dynamic = true; P.low.add(pool);
+  }
+  rides() {}
+  lineMove(d) {
+    const o = this.o, n = this.hooks, p = V(0, 0, 0), q = V(0, 0, 0), c = { f1: 0, f2: 0 }; this.s0 += d; for (let i = 0; i < n; i++) { const s = this.s0 + i * RAIL.L / n; RAIL.at(s, p); RAIL.at(s + 0.3, q); const yaw = Math.atan2(q.x - p.x, q.z - p.z), sw = (0.03 + 0.05 * this.speed) * Math.sin(this.time * 2.1 + i * 1.9); o.position.copy(p); o.rotation.set(sw, yaw, sw * 0.6, 'YXZ'); o.scale.setScalar(1); o.updateMatrix(); this.hookI.setMatrixAt(i, o.matrix); this.chainI.setMatrixAt(i, o.matrix); this.trolley.setMatrixAt(i, o.matrix); const k = this.loads[i]; if (k === 'f1' || k === 'f2') this.fishI[k].setMatrixAt(c[k]++, o.matrix); else if (k === 'coat') { const g = this.coats[i]; g.position.set(p.x, p.y - 0.62, p.z); g.rotation.set(sw, yaw, sw, 'YXZ'); } } for (const m of [this.hookI, this.chainI, this.trolley, this.fishI.f1, this.fishI.f2]) m.instanceMatrix.needsUpdate = true;
+    this.roll += d; const Lz = BELT.z1 - BELT.z0; this.P.belt.material.map.offset.y = (-this.roll * 1.4 / 1.6) % 1; this.tinAt.forEach(([x, u, a], i) => { const z = BELT.z0 + ((u * Lz + this.roll * 1.4) % Lz); o.position.set(BELT.x + x, BELT.y + 0.055, z); o.rotation.set(0, a, 0); o.updateMatrix(); this.tins.setMatrixAt(i, o.matrix); }); this.tins.instanceMatrix.needsUpdate = true;
+  }
+  update(dt, t, cam, torch) {
+    const L = this.L, c = cam.position, S = this.seaU, P = this.P; this.time = t; this.sky.position.set(c.x, 0, c.z); this.skyMat.uniforms.uT.value = t; this.skyMat.uniforms.glow.value = 0; this.skyMat.uniforms.bolt.value = S.bolt.value = L.bolt; S.uT.value = t; S.ton.value = torch.on ? 1 : 0; S.tp.value.copy(torch.pos); S.td.value.copy(torch.dir); this.seaL.forEach((s, i) => S.lc.value[i].set(s[3], s[4], s[5]).multiplyScalar(s[6] * 0.5)); this.ctxM.wet.uTime.value = t;
+    this.beam.visible = torch.on && !this.lite; this.beam.position.copy(torch.pos); this.beam.lookAt(torch.pos.clone().add(torch.dir)); this.beamMat.uniforms.time.value = t; this.beamMat.uniforms.strength.value = torch.on ? 0.035 : 0;
+    const Z = zoneOf(c), F = this.scene.fog, want = P.low.visible && L.low > 0.5 ? 0.012 : Z === 'quay' ? 0.062 : Z === 'hall' ? 0.026 : 0.02; F.density += (want - F.density) * Math.min(1, dt * 1.6); const fc = Z === 'quay' ? (this.fA ||= new THREE.Color(0x11171a)) : Z === 'cold' ? (this.fB ||= new THREE.Color(0x12222c)) : (this.fC ||= new THREE.Color(0x0c1210)); F.color.lerp(fc, Math.min(1, dt * 1.6));
+    this.speed += (this.run - this.speed) * Math.min(1, dt * 0.9); if (this.speed > 0.002) this.lineMove(this.speed * 0.62 * dt); else if (!this.lite && (this._lm = !this._lm) && inHall(c)) this.lineMove(0);
+    P.netBag.rotation.set(0.04 * Math.sin(t * 0.7), 0.2 * Math.sin(t * 0.23), 0.05 * Math.sin(t * 0.9)); P.trawler.position.y = -0.4 + 0.05 * Math.sin(t * 0.7); P.trawler.rotation.z = 0.015 * Math.sin(t * 0.6); for (const s of P.strips) { const d = Math.hypot(c.x - s.x, c.z - s.z), w = Math.max(0, 1 - d / 1.1) * (c.x > s.x ? 1 : -1); s.a += (w * 0.9 - s.a) * Math.min(1, dt * 5); s.m.rotation.set(0, PI / 2, s.a + 0.02 * Math.sin(t * 1.3 + s.z * 9), 'YXZ'); s.m.position.x = s.x; }
+    if ((this.steamT -= dt) <= 0 && (this.speed > 0.3 || Math.random() < 0.3) && !this.lite) { this.steamT = 0.35 + Math.random() * 0.8; const k = P.cookers[Math.floor(Math.random() * 3)]; this.puff(k.clone(), { size: 0.5, grow: 2.4, life: 2.8, a: 0.22, v: V(0.5, 0.45, 0), col: 0xb8c4c0 }); if (Z === 'cold') this.puff(V(14 + Math.random() * 4, 0.3, -13 - Math.random() * 8), { size: 1.2, grow: 1.5, life: 3, a: 0.14, v: V(0.1, 0.05, 0), col: 0xb0d4e8 }); }
+    this.bitsUpdate(dt, t, cam);
+  }
+}
+export async function buildCanneryWorld(gfx, M0, progress = () => {}) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05070a); scene.fog = new THREE.FogExp2(0x11171a, 0.062); const M = await makeCanneryMaterials(M0, progress), ctx = { scene, M, b: new Batcher((x, z, w) => (w > 14 ? 99 : Math.floor((z + 40) / 10) * 7 + Math.floor((x + 20) / 13))), colliders: [], walls: [], quality: gfx.q }; progress('the cannery'); await tick();
+  const P = buildCannery(ctx); await tick(); ctx.b.build(scene); progress('the sea'); await tick(); const lights = new CanneryLighting(ctx, P), fx = new CanneryFX(ctx, P, lights); fx.ctxM = M; progress('fog'); await tick();
+  const setQuality = (q) => { fx.setQuality(q); lights.setLite(!!q.lite); }, probe = () => { if (gfx.q.lite) return; gfx.captureEnvironment(new THREE.Vector3(1.0, 2.6, -16), [fx.beam, fx.straw, fx.sparkPts, ...fx.mist.map((m) => m.s)]); scene.environmentIntensity = 0.75; }, dispose = () => { fx.refl.off(); }; return { scene, ctx, P, M, lights, fx, setQuality, probe, dispose };
+}

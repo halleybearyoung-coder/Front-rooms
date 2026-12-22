@@ -16,7 +16,9 @@ function liteOf(src) {
     transparent: src.transparent, opacity: src.opacity, depthWrite: src.depthWrite, emissiveMap: src.emissiveMap, fog: src.fog,
     polygonOffset: src.polygonOffset, polygonOffsetFactor: src.polygonOffsetFactor, polygonOffsetUnits: src.polygonOffsetUnits,
   });
-  m.color.copy(src.color).multiplyScalar(metal ? 0.65 : 1);
+  m.color.copy(src.color).multiplyScalar(metal ? (src.roughness < 0.09 ? 0.12 : 0.65) : 1); // with nothing to reflect, a mirror is just a dark pane
+  // a material whose shader moves the mesh (a curtain, say) hands the same movement to its stand-in
+  if (src.userData.litePatch) { const [key, fn] = src.userData.litePatch; m.onBeforeCompile = fn; m.customProgramCacheKey = () => `lite|${key}`; }
   REAL.set(m, src); LITE.set(src, m);
   return m;
 }

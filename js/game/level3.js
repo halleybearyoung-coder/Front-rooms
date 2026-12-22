@@ -15,6 +15,7 @@ import { WatcherModel } from '../lot/watcher.js';
 import { weather } from '../lot/textures.js';
 import { LevelBase } from './levelbase.js';
 import { KeeperAI } from './keeper.js';
+import * as jump from './jump.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, pad = (n) => String(n).padStart(2, '0');
 const ITEMS = {
@@ -42,13 +43,16 @@ export class Level3 extends LevelBase {
   // ===================================================================== sound: the only thing that matters here
   sound(x, z, loud, show = true) { if (show) this.noise = Math.max(this.noise, loud); if (loud <= 0) return; this.ai.hear(x, z, loud); if (this.g.net.online && !this.ai.sim) { this.seq = (this.seq || 0) + 1; this.nz = [x.toFixed(1), z.toFixed(1), loud.toFixed(1), this.seq].join('|'); } }
   here(loud) { const p = this.g.player.pos; this.sound(p.x, p.z, loud); }
+  // the player's own voice, out of their own mouth (only if they switched the microphone on)
+  voice(k) { if (this.ai.state === 'off' || this.ai.state === 'cut') return; this.here(3 + 13 * k); if (!this.notes.voice && this.near(16)) { this.notes.voice = 1; this.say('That was your voice. Not in here. Out there. She heard it.', 5200); } }
   onStep(surface, run) { const s = LOUD[surface] || LOUD.tile, c = this.g.player.crouch > 0.5; this.here(c ? s.crouch : run ? s.run : s.walk); }
-  onListen() { const A = this.g.audio, at = V(this.ai.pos.x, 2, this.ai.pos.z); A.gasp(at); A.tension(0.6); if (Math.random() < 0.5) A.say('housekeeper', Math.random() < 0.5 ? 'who is there?' : 'i hear you.', { pos: at, gain: 0.8, ref: 2.4, rev: 0.7, at: 0.9 }); if (!this.notes.heard++) this.say('She stopped. She\'s listening. Don\'t move.', 3600); }
+  onListen() { const A = this.g.audio, at = V(this.ai.pos.x, 2, this.ai.pos.z); A.gasp(at); A.tension(0.6); if (!this.notes.heard++) this.say('She stopped. She\'s listening. Don\'t move.', 3600); }
+  threats() { const a = this.ai; return a.state === 'off' || a.state === 'cut' ? [] : [{ x: a.pos.x, z: a.pos.z, k: ['listen', 'look', 'search'].includes(a.state) ? 1 : 0.85, r: 13, hot: a.hunting }]; }
   danger() { const s = this.ai.state, n = this.ai.near ?? 99; return s === 'hunt' ? 1 : s === 'off' || s === 'cut' ? 0.1 : Math.max(s === 'listen' || s === 'look' || s === 'search' ? 0.55 : 0, 0.4 * Math.max(0, 1 - n / 12)); }
   onHunt(who) { const A = this.g.audio, at = V(this.ai.pos.x, 2, this.ai.pos.z); if (!this.running) return; A.scream(at, 0.42); A.stinger(0.3); A.tension(1); this.glitchBase = 0.7; this.g.player.shake = 0.8; if (who === 'player' && !this.dying) this.say(this.hunted ? 'She heard you.' : 'She heard you! Move away from the noise. Then be QUIET.', 3000); this.hunted = true; }
-  onLost(home) { if (home) { this.g.audio.tension(0.15); return; } this.g.audio.breath(this.ai.pos, 0.8); if (!this.notes.lost) { this.notes.lost = 1; this.say('She\'s lost you. Not one sound.', 3000); } }
-  onStop(s) { const A = this.g.audio, at = V(this.ai.pos.x, 1.6, this.ai.pos.z); if (!s.door) return; setTimeout(() => { if (this.ai.state !== 'clean') return; A.knock(at); if (this.near(9)) { this.g.ui.say('<span style="color:#d8a81c">"Housekeeping."</span>', 2200); A.say('housekeeper', 'housekeeping.', { pos: at, gain: 1, ref: 2.6, rev: 0.7 }); } }, 1100); if (!this.notes.stops++ && this.near(14)) setTimeout(() => this.say('She leaves the cart when she knocks. The keys are on the handle.', 3800), 4200); }
-  onAnswer() { if (this.stopRing) { this.stopRing(); this.stopRing = null; } this.ringT = 0; this.g.audio.click(this.P.deskPhonePos); this.g.audio.say('housekeeper', 'front desk?', { pos: this.P.deskPhonePos, gain: 1, ref: 3, rev: 0.6, at: 0.4 }); if (this.near(20)) this.g.ui.say('<span style="color:#d8a81c">"…Front desk?"</span>', 2600); }
+  onLost(home) { if (home) { this.g.audio.tension(0.15); return; } this.g.audio.breath(this.ai.pos, 0.8); }
+  onStop(s) { const A = this.g.audio, at = V(this.ai.pos.x, 1.6, this.ai.pos.z); if (!s.door) return; setTimeout(() => { if (this.ai.state !== 'clean') return; A.knock(at); if (this.near(9)) { if (Math.random() < 0.3) A.say('housekeeper', '*housekeeping.', { pos: at, gain: 1.1, ref: 2.6, rev: 0.7 }); else A.howl('housekeeper', Math.random() < 0.5 ? 'hum' : 'croak', at, { gain: 1, ref: 3 }); } }, 1100); if (!this.notes.stops++ && this.near(14)) setTimeout(() => this.say('She leaves the cart when she knocks. The keys are on the handle.', 3800), 4200); }
+  onAnswer() { if (this.stopRing) { this.stopRing(); this.stopRing = null; } this.ringT = 0; this.g.audio.click(this.P.deskPhonePos); this.g.audio.say('housekeeper', 'front *desk?', { pos: this.P.deskPhonePos, gain: 1, ref: 3, rev: 0.6, at: 0.4 }); }
   near(d) { return (this.ai.near ?? 99) < d; }
 
   // ===================================================================== things to touch
@@ -137,7 +141,7 @@ export class Level3 extends LevelBase {
     const r = ROOMS[i], film = this.g.gfx.film.uniforms, A = this.g.audio, X = (u) => r.X(u); const again = i === this.guestRoom && this.sawGuest, G = this.guest; this.L.open.add(`r${r.n}`);
     if (i === this.guestRoom) { G.root.visible = true; const at = again ? V(X(0.75), 0, r.doorZ - 0.02) : V(X(3.6), 0, r.z0 + 3.1); G.root.position.copy(at); G.root.rotation.y = Math.atan2(X(0) - at.x, r.doorZ - at.z); G.pose(again ? 1 : 0, 0, 3); G.eyesGlow(again ? 1 : 0.3); }
     this.enterFocus('peep', V(X(0.16), 1.52, r.doorZ), again ? V(X(0.8), 1.95, r.doorZ) : V(X(2.6), 1.0, r.doorZ - 1.9)); this.focus.i = i; this.g.ui.focusPanel(`ROOM ${r.n}`, '', 'E or Q — step back'); film.distort.value = 0.85; film.vignette.value = 2.2; A.click();
-    if (i === this.guestRoom) { if (again) { A.scream(V(X(0.8), 2, r.doorZ), 0.5); A.stinger(0.4); this.glitchBase = 1; this.g.player.shake = 1.5; this.sawGuest = 'gone'; setTimeout(() => { if (this.focus && this.focus.kind === 'peep') this.leaveFocus(); this.say('It was looking back.', 2600); }, 750); } else { this.say('Someone is standing in there, in the dark. You have seen them before.', 4200); this.sawGuest = true; } } else this.say(this.behind[i], 4200);
+    if (i === this.guestRoom) { if (again) { A.scream(V(X(0.8), 2, r.doorZ), 0.5); A.stinger(0.4); this.glitchBase = 1; this.g.player.shake = 1.5; this.sawGuest = 'gone'; setTimeout(() => { if (this.focus && this.focus.kind === 'peep') this.leaveFocus(); }, 750); } else { this.sawGuest = true; } } else this.say(this.behind[i], 4200);
   }
   leaveFocus() { const f = this.focus; if (!f) return; if (f.kind === 'peep') { const u = this.g.gfx.film.uniforms; u.distort.value = 0.055; u.vignette.value = 0.8; if (f.i !== this.room) this.L.open.delete(`r${ROOMS[f.i].n}`); this.guest.root.visible = false; if (this.sawGuest === 'gone') { this.behind[this.guestRoom] = 'Empty now. The light is still swinging.'; this.guestRoom = -1; } } super.leaveFocus(); }
   async useCase() {
@@ -208,12 +212,7 @@ export class Level3 extends LevelBase {
     if (this.g.cheat.god) return;
     if (this.dying) return; this.dying = true; this.deaths++; const g = this.g, A = g.audio, D = g.director, ply = g.player, ai = this.ai, film = g.gfx.film.uniforms, M = ai.model; if (this.focus) { this.leaveFocus(); this.leaveFocusSilently(); }
     const back = { state: ai.state }; await D.play(async (d) => {
-      const gy = groundAt(ply.pos.x, ply.pos.z), eye = V(ply.pos.x, gy + 1.58, ply.pos.z), yaw = Math.atan2(ai.pos.x - eye.x, ai.pos.z - eye.z), dir = V(Math.sin(yaw), 0, Math.cos(yaw)), key = this.L.key, hd = V(0, 0, 0); ai.state = 'cut'; ai.cutHunt = 1; ai.rot = yaw + PI; const put = (k) => ai.pos.set(eye.x + dir.x * k, 0, eye.z + dir.z * k); put(2.5); d.fov = 70; g.ui.vhs('on');
-      const face = () => { M.root.position.set(ai.pos.x, gy, ai.pos.z); M.root.rotation.y = ai.rot; M.root.updateMatrixWorld(true); return M.head.localToWorld(hd.set(0, 0.13, 0.06)); }; d.setShot(eye, face()); key.color.setHex(0xfff0d8); key.angle = 0.7; A.gasp(null); d.shake(2);
-      // she stoops until there is nothing else in the picture, and lifts one finger
-      const light = (i) => { key.position.copy(hd).addScaledVector(dir, -0.62).add(V(0.16, -0.3, 0)); key.target.position.copy(hd); key.intensity = i; };
-      await d.task(0.5, (k) => { put(2.5 - 0.85 * k); d.look.copy(face()); d.pos.copy(eye).add(V(0, 0.22 * k, 0)); light(2.2 * k); d.fov = 70 - 14 * k; film.glitch.value = 0.3 * k; }, 'in');
-      A.scream(null, 0.75); A.stinger(0.5); ai.cutHunt = 0.55; await d.task(1.25, (k) => { ai.cutShh = Math.min(1, k * 2.2); put(1.65 - 0.2 * k); d.look.copy(face()); d.pos.copy(eye).add(V(Math.sin(k * 60) * 0.02, 0.22 + 0.16 * k + Math.cos(k * 53) * 0.02, 0)); d.fov = 56 - 12 * k; light(Math.sin(k * 57) > -0.75 ? 2.2 : 0.5); film.glitch.value = 0.25 + 0.6 * k * k; }, 'out');
+      await jump.keeper(this, d); const key = this.L.key;
       film.fade.value = 1; film.glitch.value = 0; key.intensity = 0; g.gfx._ov = null; A.thud(null, 0.8); A.tension(0); await d.wait(0.35); A.shush(null, 1.7, 0.5); await d.wait(0.6); g.ui.titlecard('SHHH.', this.deaths > 1 ? `SHE HEARD YOU · ${this.deaths} TIMES NOW` : 'SHE HEARD YOU'); await d.wait(2.9); g.ui.titlecard(null);
       ai.cutHunt = 0; ai.cutShh = 0; this.respawn(); d.fov = 72; d.setShot(V(ply.pos.x, 1.62, ply.pos.z), V(ply.pos.x - Math.sin(ply.yaw) * 3, 1.45, ply.pos.z - Math.cos(ply.yaw) * 3)); this.L.snap(d.pos); await d.wait(0.4); await d.fade(0, 1);
     }, { skippable: false, letterbox: false }); void back;
@@ -247,7 +246,7 @@ export class Level3 extends LevelBase {
       d.task(2.6, (k) => { P.linen.pivot.rotation.y = 1.9 * k; }, 'sine'); await d.wait(0.9); d.task(1.4, (k) => { L.cartLevel = k * (Math.random() < 0.25 ? 0.4 : 1); L.markShadows(); }); await d.wait(1.6);
       const roll = d.task(7.2, (k) => { const z = -26.7 + 4.4 * k; ai.walk += Math.abs(z - ai.pos.z); ai.speed = 0.62; ai.pos.z = z; ai.cartPos.z = z + 0.94; }, 'linear'); await d.move({ path: [V(-0.5, 1.15, -13.6), V(-0.35, 1.2, -15.2)], look: [V(0, 1.25, -25), V(0, 1.5, -24)], dur: 4.4, ez: 'sine' });
       d.setShot(V(0.95, 0.5, -20.9), V(0, 1.75, -23.4)); d.fov = 50; d.dof(2.6, 0.004, 0.009); A.say('housekeeper', 'housekeeping.', { pos: V(0, 1.75, -23.2), gain: 1.1, ref: 4, rev: 0.7 }); d.sub('<span style="color:#d8a81c">"Housekeeping."</span>', 2.6); await roll; ai.speed = 0; ai.cutPush = false; await d.wait(0.5); A.gasp(V(0, 2, -22.4)); ai.set('listen'); ai.target = [0.95, -20.9]; await d.wait(1.7); d.glitch(0.5, 0.6); A.stinger(0.2); await d.wait(0.9);
-    }); P.linen.pivot.rotation.y = 1.9; ai.cutPush = false; L.cartLevel = 1; this.openLinen(true); ai.start([0, 0, -22.6]); ai.cartPos.set(0, 0, -21.66); A.tension(0.15); L.snap(g.gfx.camera.position); this.say('Something is out there now. It has no face. Read the notice on the back of your door.', 5600);
+    }); P.linen.pivot.rotation.y = 1.9; ai.cutPush = false; L.cartLevel = 1; this.openLinen(true); ai.start([0, 0, -22.6]); ai.cartPos.set(0, 0, -21.66); A.tension(0.15); L.snap(g.gfx.camera.position); this.say('Read the notice on the back of your door.', 5600);
   }
   async drainCutscene() {
     const g = this.g, D = g.director, A = g.audio, P = this.P, L = this.L, ai = this.ai, W = this.M.water.uniforms; await D.play(async (d) => {
@@ -306,7 +305,7 @@ export class Level3 extends LevelBase {
     const g = this.g, P = this.P, L = this.L, A = g.audio, film = g.gfx.film.uniforms, ply = g.player; this.time += dt; if (this.updateTweens(dt)) L.markShadows(); if (!g.net.online) this.ai.sim = true; const live = this.running && !g.director.active && !this.inspecting && !this.dying; this.ai.update(dt, t, live || (this.running && !g.director.active && !this.dying && g.net.online));
     this.noise = Math.max(0, this.noise - dt * (this.noise > 6 ? 9 : 5)); this.noiseUI(this.ai.state === 'off' || !this.running ? 0 : Math.min(1, this.noise / LOUDEST)); this.meter && this.meter.classList.toggle('off', this.ai.state === 'off' || g.director.active);
     // her nearness is a pressure in the picture
-    const near = this.ai.state === 'off' ? 0 : Math.max(0, 1 - (this.ai.near ?? 99) / 6), hunt = live && this.ai.hunting; this.glitchBase = Math.max(0, this.glitchBase - dt * 1.1); if (!g.director.active) { film.pulse.value += ((hunt ? 0.9 : near * 0.55) - film.pulse.value) * Math.min(1, dt * 5); film.glitch.value = Math.max(this.glitchBase, hunt ? 0.13 : near > 0.6 ? 0.05 : 0); } if (live && (near > 0.35 || hunt)) { this.beat = (this.beat || 0) - dt; if (this.beat <= 0) { this.beat = hunt ? 0.5 : 0.95; A.heartbeat(1); } }
+    const near = this.ai.state === 'off' ? 0 : Math.max(0, 1 - (this.ai.near ?? 99) / 6), hunt = live && this.ai.hunting; this.glitchBase = Math.max(0, this.glitchBase - dt * 1.1); if (!g.director.active) { film.pulse.value += ((hunt ? 0.9 : near * 0.55) - film.pulse.value) * Math.min(1, dt * 5); film.glitch.value = Math.max(this.glitchBase, hunt ? 0.13 : near > 0.6 ? 0.05 : 0); }
     if (this.ringT > 0) { this.ringT -= dt; P.deskPhone.handset.rotation.z = Math.sin(t * 90) * 0.03 * (Math.sin(t * 1.5) > 0 ? 1 : 0); P.deskPhone.lamp.material.color.setRGB(Math.sin(t * 12) > 0 ? 4 : 0.1, 0.02, 0.02); if (this.ringT <= 0 && this.stopRing) { this.stopRing(); this.stopRing = null; } }
     const room = ROOMS[this.room]; if (room) room.phone.lamp.material.color.setRGB(this.S.mCase && Math.sin(t * 5) > 0 ? 4 : 0.12, 0.02, 0.02); for (const r of ROOMS) if (L.vis && L.vis.has(`r${r.n}`)) r.tv.uniforms.time.value = t;
     for (const d of P.suitcase.dials) if (d.userData.to !== undefined) { const e = Math.atan2(Math.sin(d.userData.to - d.rotation.x), Math.cos(d.userData.to - d.rotation.x)); d.rotation.x += e * Math.min(1, dt * 14); } for (const v of P.valves) { if (v.to !== undefined) v.needle.rotation.z += (v.to - v.needle.rotation.z) * Math.min(1, dt * 4) + (Math.random() - 0.5) * 0.004; if (v.spin !== undefined) v.wheel.rotation.z += (v.spin - v.wheel.rotation.z) * Math.min(1, dt * 7); }

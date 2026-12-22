@@ -15,6 +15,7 @@ import { POOL, GATE, CIRCUITS } from '../lot/lot.js';
 import { weather } from '../lot/textures.js';
 import { LevelBase } from './levelbase.js';
 import { Watchers, STARE } from './watchers.js';
+import * as jump from './jump.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PI = Math.PI;
@@ -99,7 +100,7 @@ export class Level2 extends LevelBase {
     this.hit('booth', V(7.42, 1.15, 17.42), V(0.95, 2.1, 0.14), () => (S().boothOpen ? null : 'Open the booth'), () => this.useBooth());
     this.hit('jump', V(7.45, 1.15, 19.25), V(0.5, 0.45, 0.5), () => (S().boothOpen && S().jump === 'none' ? 'Take the jump starter' : null), () => this.takeJump());
     this.hit('reader', V(9.0, 1.15, 20.12), V(0.4, 0.6, 0.35), () => (S().gateOpen ? null : S().pass === 'inv' ? 'Insert the exit pass' : 'Gate reader'), () => this.useReader());
-    this.hit('gate', V(12, 1.4, 22), V(6, 2.8, 0.25), () => (S().gateOpen ? 'Walk out' : 'Push the gate'), () => { if (S().gateOpen) this.say('Out there it is just dark, and the dark is standing very still. Not on foot.'); else { A.rattle(V(12, 1.4, 22)); this.say('It rolls on a motor. It won\'t move without an exit pass.'); } });
+    this.hit('gate', V(12, 1.4, 22), V(6, 2.8, 0.25), () => (S().gateOpen ? 'Walk out' : 'Push the gate'), () => { if (S().gateOpen) this.say('Not on foot.'); else { A.rattle(V(12, 1.4, 22)); this.say('It rolls on a motor. It won\'t move without an exit pass.'); } });
     this.hit('window', V(0, 1.9, -21.95), V(13, 2.6, 0.2), () => 'Look in the window', () => this.say(Math.random() < 0.5 ? 'It\'s your front room. There is a price tag on the couch.' : 'The television shows this lot, from above. You are the white dot. You count the red ones.', 4200));
     this.hit('chained', V(9.9, 1.3, -21.95), V(2.6, 2.5, 0.2), () => 'Try the shop doors', () => { A.rattle(V(9.9, 1.2, -21.9)); this.say('Chained from the inside.'); });
     this.hit('dumpster', V(18.6, 0.9, -18.4), V(2.7, 1.3, 1.8), () => 'Look in the dumpster', () => this.say('Hundreds of torches. Every one of them still switched on, with flat batteries.'));
@@ -395,29 +396,23 @@ export class Level2 extends LevelBase {
   // ===================================================================== the Watchers
   onSeen() {
     this.seenCount++; const s = this.seenCount;
-    if (s === 1) this.say('Someone is standing there. They aren\'t moving.', 3400); else if (s === 2) this.say('Another one. Don\'t look at them for long.', 3200);
+    if (s === 2) this.say('<b>Don\'t look at them for long.</b>', 3200);
   }
   onWoken(w, why) {
     const A = this.g.audio, at = V(w.pos.x, 2.1, w.pos.z); this.g.player.shake = 1.1; this.glitchBase = 0.8; A.scream(at, 0.55); A.stinger(0.3); A.tension(1); this.woke = (this.woke || 0) + 1;
     this.say(why === 'touch' ? 'Too close. RUN.' : this.woke < 3 ? 'It saw you looking. RUN — get under a lamp!' : 'RUN.', 2600); if (this.focus && this.focus.kind === 'read') this.leaveFocus();
   }
+  // standing still they are only a cold feeling. Awake, and after you, they are not
+  threats() { return this.watchers.list.filter((w) => w.state !== 'gone' && w.model.root.visible).map((w) => { const mine = w.state === 'wake' || w.state === 'chase' || w.state === 'held'; return { x: w.pos.x, z: w.pos.z, k: w.state === 'remote' ? 0.85 : Math.max(0.55, w.stare / STARE), r: w.state === 'remote' ? 12 : 9.5, hot: mine && w.state !== 'held' }; }); }
   danger() { const h = this.watchers.hunting; return h ? (h.state === 'held' ? 0.6 : 1) : Math.min(0.5, this.watchers.stare || 0); }
   onHeld(w) { this.g.audio.whisper(V(w.pos.x, 2, w.pos.z)); if (!this.toldHeld) { this.toldHeld = true; this.say('It stops at the edge of the light. Stay here. Don\'t move.', 3400); } }
-  onGaveUp(w) { const at = V(w.pos.x, 1.5, w.pos.z); this.g.audio.poof(at); this.g.audio.whisper(at); this.g.audio.tension(0.15); if (!this.toldGone) { this.toldGone = true; this.say('Gone. Back to where it was standing, probably.', 3000); } }
+  onGaveUp(w) { const at = V(w.pos.x, 1.5, w.pos.z); this.g.audio.poof(at); this.g.audio.whisper(at); this.g.audio.tension(0.15); }
   async die(w) {
     if (this.g.cheat.god) return;
     if (this.dying) return; this.dying = true; this.deaths++;
     const g = this.g, A = g.audio, D = g.director, ply = g.player, W = this.watchers, film = g.gfx.film.uniforms; if (this.focus) this.leaveFocusSilently(); this.breakerMem = 0;
     await D.play(async (d) => {
-      const eye = V(ply.pos.x, 1.6, ply.pos.z), yaw = Math.atan2(w.pos.x - eye.x, w.pos.z - eye.z), dir = V(Math.sin(yaw), 0, Math.cos(yaw)); d.fov = 70; g.ui.vhs('on');
-      w.state = 'cut'; w.wake = 1; w.dis = 0; w.rot = yaw + PI; const put = (k) => { w.pos.set(eye.x + dir.x * k, 0, eye.z + dir.z * k); }; put(2.1); g.ui.subtitle(null);
-      const head = V(0, 0, 0), key = this.L.key, face = () => w.model.head.getWorldPosition(head).add(V(0, -0.02, 0)); W.draw(w, this.time); w.model.root.updateMatrixWorld(true); d.setShot(eye, face());
-      key.color.setHex(0xe8f0ff); key.position.copy(eye).add(V(0.1, -0.45, 0)); A.scream(null, 0.8); A.stinger(0.5); d.shake(3);
-      d.task(1.0, (k) => { film.glitch.value = 0.25 + 0.75 * k * k; }, 'linear');
-      await d.task(0.95, (k) => { // it is already here; the rest is just how long you get to look at it
-        put(2.1 - 0.84 * Math.min(1, k * 1.6)); face(); key.target.position.copy(head); key.intensity = Math.sin(k * 60) > -0.4 ? 4.5 : 0.4; key.shadow.needsUpdate = true;
-        d.look.copy(head); d.pos.copy(eye).add(V(Math.sin(k * 71) * 0.02, 0.22 * k + Math.cos(k * 63) * 0.02, 0)); d.fov = 66 - 24 * k;
-      }, 'out');
+      await jump.watcher(this, d, w); const key = this.L.key;
       film.fade.value = 1; film.glitch.value = 0; key.intensity = 0; key.color.setHex(0xffe9c4); A.thud(null, 1); A.tension(0); A.stareLevel(0); if (g.gfx.renderLite) g.gfx._ov = null;
       await d.wait(0.5); g.ui.titlecard('IT SAW YOU', this.deaths > 1 ? `${this.deaths} TIMES NOW` : 'TWO SECONDS. NO MORE.'); A.heartbeat(3); await d.wait(2.7); g.ui.titlecard(null);
       this.respawn(); d.fov = 72; d.setShot(V(ply.pos.x, 1.62, ply.pos.z), V(ply.pos.x, 1.5, ply.pos.z + 3)); await d.wait(0.5); await d.fade(0, 1.0);
@@ -626,7 +621,6 @@ export class Level2 extends LevelBase {
     // being looked back at
     const k = live ? this.watchers.stare : 0, hunt = live && this.watchers.hunting; this.stareUI(hunt ? 1 : k); if (A.ok) A.stareLevel(hunt ? 0.35 : k);
     this.glitchBase = Math.max(0, this.glitchBase - dt * 1.2); if (!g.director.active) { film.pulse.value += ((hunt ? 1 : k) - film.pulse.value) * Math.min(1, dt * 8); film.glitch.value = Math.max(this.glitchBase, hunt ? 0.16 : k * k * 0.25); }
-    if (live && (k > 0.3 || hunt)) { this.beatT -= dt; if (this.beatT <= 0) { this.beatT = hunt ? 0.5 : 0.85; A.heartbeat(1); } }
     // fob: the car answers
     if (this.chirpT > 0) { this.chirpT -= dt; const e = 1.5 - this.chirpT, on = this.chirpT > 0 && e % 0.36 < 0.2 ? 1 : 0; this.car.amber.emissiveIntensity = on * 9; this.car.tail.emissiveIntensity = on * 2; L.car.intensity = on * 42; if (this.carHalos) this.carHalos.forEach((h) => (h.material.opacity = on * 0.8)); }
     else if (this.beacon) { const a = Math.sin(t * 7), on = Math.max(0, a); L.car.position.copy(P.gate.beaconPos); L.car.color.setHex(0xff8a18); L.car.intensity = on * 26; P.gate.beacon.material.color.setRGB(0.2 + on * 7, 0.1 + on * 3, 0.02); }

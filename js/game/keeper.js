@@ -9,12 +9,13 @@ import { Keeper } from '../motel/keeper.js';
 import { ROOMS } from '../motel/motel.js';
 import { blocked } from './watchers.js';
 import { noMicro } from '../gfx/shading.js';
+import { Habit } from './habit.js';
 
 const CELL = 0.3, X0 = -7.2, Z0 = -31.2, NX = 82, NZ = 134, SPEED = { push: 0.92, walk: 1.5, hunt: 3.85, answer: 2.1, back: 1.35 }, KILL = 0.72;
 export class KeeperAI {
   constructor(level) {
     this.lv = level; this.g = level.g; this.P = level.P; this.L = level.L; this.model = new Keeper(level.M, !!this.g.gfx.q.lite); level.scene.add(this.model.root); noMicro(this.model.root);
-    this.pos = new THREE.Vector3(0, 0, -26); this.rot = 0; this.cartPos = new THREE.Vector3(0, 0, 90); this.cartRot = 0; this.state = 'off'; this.t = 0; this.path = []; this.walk = 0; this.stop = 0; this.fear = 0; this.speed = 0; this.v = new THREE.Vector3(); this.remote = null; this.free = false; this.seq = 0;
+    this.pos = new THREE.Vector3(0, 0, -26); this.rot = 0; this.cartPos = new THREE.Vector3(0, 0, 90); this.cartRot = 0; this.state = 'off'; this.t = 0; this.path = []; this.walk = 0; this.stop = 0; this.fear = 0; this.speed = 0; this.v = new THREE.Vector3(); this.remote = null; this.free = false; this.seq = 0; this.habit = new Habit();
     // stops on her round: where she stands, and what she faces there
     this.round = [...[1, 2, 3, 4, 0, 5].map((i) => ({ x: ROOMS[i].s * 0.62, z: ROOMS[i].doorZ, face: ROOMS[i].s > 0 ? Math.PI / 2 : -Math.PI / 2, door: ROOMS[i].n, wait: 8 }))]; const [r102, r103, r104, r105, r101, r106] = this.round;
     this.round = [r106, r105, r104, r103, r102, r101, { x: 0.4, z: 3.6, face: -Math.PI / 2, wait: 4 }, { x: 4.6, z: 2.0, face: 0, wait: 2 }, { x: 7.5, z: -3.4, face: Math.PI / 2, wait: 7 }, { x: 7.5, z: -13.6, face: Math.PI / 2, wait: 7 }, { x: 9.6, z: -19.0, face: Math.PI, wait: 5 }, { x: 3.3, z: -24.6, face: Math.PI / 2, wait: 8 }, { x: 0, z: -20.8, face: Math.PI, wait: 3 }];
@@ -64,11 +65,11 @@ export class KeeperAI {
       if (live && !this.g.cheat.god && this.state !== 'answer' && !this.g.net?.dead) { const d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z), touch = this.state === 'hunt' ? KILL : 0.52; if (d < touch && Math.abs((this.g.player.gy || 0) - this.y()) < 1) { this.lv.die(); return; } }
     }
     const s = this.state, near = Math.hypot(p.x - this.pos.x, p.z - this.pos.z); m.push = s === 'push' || s === 'cut' && this.cutPush ? 1 : 0; m.hunt = s === 'hunt' ? 1 : s === 'look' ? 0.25 : this.cutHunt || 0; m.listen = s === 'listen' || s === 'search' ? 1 : 0; m.tilt = s === 'listen' ? 0.55 * Math.sin(this.t * 2.2) + 0.4 : s === 'search' ? Math.sin(this.t * 1.7) * 0.6 : 0; m.yaw = s === 'search' ? Math.sin(this.t * 1.1) * 1.2 : 0; m.bend = s === 'clean' && this.t > 2.2 ? 0.5 : 0;
-    m.shh = this.cutShh || 0; this.model.pose(dt, t, this.walk, m); this.model.root.position.set(this.pos.x, this.y(), this.pos.z); this.model.root.rotation.y = this.rot;
+    m.tilt += 0.2 * this.g.audio.speaking('housekeeper'); m.shh = this.cutShh || 0; this.model.pose(dt, t, this.walk, m); this.model.root.position.set(this.pos.x, this.y(), this.pos.z); this.model.root.rotation.y = this.rot;
     const c = P.cart, cs = s === 'push' ? this.speed : this.cutPush ? this.speed : 0; c.root.position.copy(this.cartPos); c.root.rotation.y = this.cartRot + Math.PI; for (const w of c.wheels) w.rotation.x -= (cs * dt) / 0.062; const h = 0.3, a = Math.abs(Math.sin(this.cartRot)), b = Math.abs(Math.cos(this.cartRot)), hx = h * b + 0.46 * a, hz = h * a + 0.46 * b; Object.assign(c.collider, { x0: this.cartPos.x - hx, x1: this.cartPos.x + hx, z0: this.cartPos.z - hz, z1: this.cartPos.z + hz, off: s === 'off' });
     const f = this.v.set(Math.sin(this.cartRot), 0, Math.cos(this.cartRot)), L = this.L.cart; c.lamp.updateWorldMatrix(true, false); L.position.setFromMatrixPosition(c.lamp.matrixWorld).addScaledVector(f, 0.12); L.target.position.copy(L.position).addScaledVector(f, 4).setY(0.5); c.lamp.material.color.setRGB(7 * this.L.cartLevel, 5.4 * this.L.cartLevel, 3 * this.L.cartLevel);
     const A = this.g.audio; if (A.ok) { A.cart(this.cartPos, cs); A.breath(this.pos, (s === 'hunt' ? 0.9 : 0.35) * Math.max(0, 1 - near / 7)); A.warp = Math.max(0, 1 - near / 6); } this.near = near;
-    if (!this.lv.dying && s === 'hunt' && Math.floor(this.walk * 1.4) !== this._st) { this._st = Math.floor(this.walk * 1.4); A.thud(this.pos, 0.35); }
+    if (!this.lv.dying && s !== 'cut' && this.speed !== 0 && Math.floor(this.walk * 1.4) !== this._st) { this._st = Math.floor(this.walk * 1.4); const k = s === 'hunt' ? 1 : 0.5, f = A.tread(this.pos, k, s === 'hunt' ? 'drag' : null, near); if (s === 'hunt') this.g.player.shake = Math.max(this.g.player.shake, f); }
   }
   y() { return this.lv.groundAt(this.pos.x, this.pos.z); }
   think(dt) {
@@ -81,11 +82,13 @@ export class KeeperAI {
       if (this.free) { this.set('search'); return; } if (this.go(dt, SPEED.back)) { this.face(this.cartRot, dt, 5); if (this.t > 0.6 && Math.abs(Math.sin(this.cartRot - this.rot)) < 0.12) { this.set('push'); this.toStop(); } } }
     else if (s === 'listen') { this.speed = 0; if (this.target) this.face(Math.atan2(this.target[0] - this.pos.x, this.target[1] - this.pos.z), dt, 2.4); if (this.t > 1.5) { this.set('look'); this.route(...this.target); } }
     else if (s === 'look') { if (this.go(dt, SPEED.walk) || this.t > 14) this.set('search'); }
-    else if (s === 'hunt') { if (this.retarget) { this.retarget = false; this.route(...this.target); } const there = this.go(dt, SPEED.hunt * (this.free ? 1.06 : 1) * Math.min(1, 0.35 + this.t * 1.1), 9); if ((there && this.heardT > 0.9) || this.heardT > 9) { this.set('search'); this.lv.onLost(); } }
+    else if (s === 'hunt') { if (this.retarget) { this.retarget = false; this.route(...this.target); } const there = this.go(dt, SPEED.hunt * (this.free ? 1.06 : 1) * Math.min(1, 0.35 + this.t * 1.1), 9); if ((there && this.heardT > 0.9) || this.heardT > 9) { this.set('search'); this.lv.onLost(); this.try1(); } }
     else if (s === 'search') { this.speed = 0; if (this.t > (this.free ? 3.2 : 4.6)) { if (this.free) this.prowl(); else { this.set('back'); this.route(...this.behindCart()); this.lv.onLost(true); } } }
     else if (s === 'answer') { if (this.go(dt, SPEED.answer)) { this.face(-2.6, dt, 4); this.speed = 0; if (!this.picked) { this.picked = this.t; this.lv.onAnswer(); } if (this.t - this.picked > 7) { this.picked = 0; this.set('back'); this.route(...this.behindCart()); } } }
     else if (s === 'prowl') { if (this.go(dt, 1.2)) this.set('search'); }
   }
+  // she remembers where you went last time, and the time before
+  try1() { const p = this.g.player.pos, q = this.habit.lost(p.x, p.z); if (q && this.route(q.x, q.z)) this.set('look'); }
   leave() { // step round the cart, then on to the stop
     const r = this.round[this.stop], f = [Math.sin(this.cartRot), Math.cos(this.cartRot)]; this.set('leave'); this.route(r.x, r.z); for (const k of [0.72, -0.72, 0.6, -0.6]) { const a = this.pos.x + f[1] * k, b = this.pos.z - f[0] * k, c = this.cartPos.x + f[0] * 0.75 + f[1] * k, d = this.cartPos.z + f[1] * 0.75 - f[0] * k; if (this.free1(a, b) && this.free1(c, d)) { this.path = [[a, b], [c, d], [r.x, r.z]]; this.pin = 2; return; } }
   }

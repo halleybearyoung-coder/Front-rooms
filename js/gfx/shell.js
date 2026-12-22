@@ -12,7 +12,7 @@ export function makeShell({ b, colliders, walls }, { trim, TH = 0.16 } = {}) {
     for (const o of cuts) {
       const t = o.top ?? 2.1, bt = o.bottom ?? 0, w = o.casing ?? 0.07; face(o.a, o.b, t, h, -1, neg); face(o.a, o.b, t, h, 1, pos); if (bt) { face(o.a, o.b, y, bt, -1, neg); face(o.a, o.b, y, bt, 1, pos); sol(o.a, o.b, o.glass ? 0.9 : 1.2); }
       const cm = o.cm || tr; if (w) for (const side of [-1, 1]) { if (!(side < 0 ? neg : pos)) continue; const p = side > 0 ? [at + TH / 2, at + TH / 2 + 0.024] : [at - TH / 2 - 0.024, at - TH / 2]; bx(cm, o.a - w, o.a, bt, t + w, ...p); bx(cm, o.b, o.b + w, bt, t + w, ...p); bx(cm, o.a - w, o.b + w, t, t + w, ...p); if (bt) bx(cm, o.a - w, o.b + w, bt - w, bt, ...p); }
-      bx(cm, o.a, o.a + 0.014, bt, t, at - TH / 2, at + TH / 2); bx(cm, o.b - 0.014, o.b, bt, t, at - TH / 2, at + TH / 2); bx(cm, o.a, o.b, t - 0.014, t, at - TH / 2, at + TH / 2);
+      if (!o.bare) { bx(cm, o.a, o.a + 0.014, bt, t, at - TH / 2, at + TH / 2); bx(cm, o.b - 0.014, o.b, bt, t, at - TH / 2, at + TH / 2); bx(cm, o.a, o.b, t - 0.014, t, at - TH / 2, at + TH / 2); }
     }
   };
   const floor = (m, x0, x1, z0, z1, y = 0, o = {}) => b.addGeo(faceGeo(V(x0, y, z1), V(1, 0, 0), V(0, 0, -1), x1 - x0, z1 - z0, m.userData.uv || 1), m, { cast: false, ...o });

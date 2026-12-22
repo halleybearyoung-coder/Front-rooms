@@ -10,9 +10,13 @@ You lean on the wrong wall in your own hallway, fall through it, and wake up on 
 - **Level 4: The Mall.** After hours, at Christmas, with snow coming through the roof, and **the Mannequins**. Don't look away.
 - **Level 5: The Aquarium.** Glass, dark water, and **the Diver**. He can only see light.
 - **Level 6: The Pier.** A funfair at the end of the season, **the Prizes** and **the Barker**. This time there is a gun, and you keep it.
-- **Level 7: Low Tide.** The same pier hours later, in a storm. A knife, ten hearts, four ropes and one lifeboat.
+- **Level 7: The Cannery.** A fishing pier in the fog and the works at the end of it, **the Oilskins** and **Mr Marrow**. A knife, and ten hearts.
+- **Level 8: The Night Train.** A sleeping car, a dining car, snow outside, **the Passengers** and **the Inspector**. When it whistles twice, sit down.
+- **Level 9: The Theatre.** You are on the bill tonight, with **the Dancers** and **the Leading Man**. The music decides which of them is after you.
+- **Level 1, again.** After Level 9 you wake up on the first couch. It is the same house, and there is one lamp too many in it: **the Host**.
+- **Level 10: Terror, a rEv1sIT.** The last one. The first room again, much bigger, with **Nobody** in it.
 
-Any level can be picked in the menu; finishing one also leads into the next. The plan is ten levels; eight to ten aren't made yet. (The earlier 3-level prototype is kept in `legacy/`.)
+Any level can be picked in the menu; finishing one also leads into the next. Level 1, again, only shows up in the menu once you have got there. (The earlier 3-level prototype is kept in `legacy/`.)
 
 ## Run it
 
@@ -22,7 +26,7 @@ python3 serve.py
 
 Then open http://localhost:5318. There's no build step: three.js (r170) and Firebase load from CDNs.
 Add `?level=4` to preselect a level and `?skipintro` to skip the opening cutscene. `?debug` logs Level 1's answers and
-adds the console helpers in `js/debug.js` (`start`, `shot`, `view`, `goto`, `bench`, `mem`, `__advance`, `__hold`); debug runs never post to the leaderboard.
+adds the console helpers in `js/debug.js` (`start`, `shot`, `view`, `goto`, `act`, `bench`, `mem`, `__advance`, `__hold`) and the shape checker in `js/fit.js` (`fit`, `report`, `flicker`); debug runs never post to the leaderboard.
 
 **Slow laptop?** Press **CHROMEBOOK MODE** in the menu (or set GRAPHICS to XLOW). It is switched on automatically on ChromeOS.
 
@@ -37,17 +41,20 @@ the list; close-ups show the clue they need.
 **Saves.** Solo runs save as you go. The menu shows **CONTINUE** with the level and your time. Finishing a level clears the save.
 
 **Index.** INDEX in the menu lists every entity as a model you can turn, with how it finds you, how to live and what a gun does to it, and plays a short
-teaser for each level.
+teaser for each level. Entities stay hidden there, and in the menu, until you have met them.
 
-**The gun.** You find a revolver in Level 6. From then on it is yours on every level, also when you go back and replay the old ones, and it is meant to last until Level 10.
+**The gun.** You find a revolver in Level 6. From then on it is yours on every level, also when you go back and replay the old ones, and it lasts until Level 10, where something takes it off you.
 It only works on weak things. The Prizes die, the Barker stops for a moment, and everything on the earlier levels ignores it, or hears it, or sees the flash.
 
-**The knife.** You find it in Level 7 and keep it, like the gun. It works on the pier levels, where there is something to cut. It makes no noise, and the gun does.
+**The knife.** You find it in Level 7 and keep it, like the gun. It works from Level 6 on, where there is something to cut. It makes no noise, and the gun does.
 
 **Dev panel.** Press the backquote key (above Tab) in a level, or DEV in the pause menu, and enter the password. It can teleport, give items, lend you the gun, pause the
-entities, stop you dying, fly through walls, change speed and brightness, skip a step, finish a level, jump to any level and show the answers.
+entities, stop you dying, fly through walls, change speed and brightness, skip a step, finish a level, jump to any level, show the answers and unlock the whole index.
 The page only keeps a salted hash of the password, but everything runs in the browser, so treat it as a lock against casual players. Any run that
 opened the panel is marked as a dev run and never posted to the leaderboard. In co-op, pausing the entities applies to everyone.
+
+**Moving.** Running widens the view, swings the torch and brings the gun across your chest, and after a few seconds you can hear yourself breathe.
+Shooting or aiming brings the gun straight back up.
 
 ## Level 1: the house
 
@@ -161,16 +168,93 @@ Seeded: the feeding order.
 5. Use the key in the control booth. The red car has to come all the way round the big wheel.
 6. Hold out, then get in.
 
-## Level 7: low tide
+## Level 7: the cannery
 
-- You have **ten hearts**. They don't grow back, but each toffee apple gives you three, and there are five.
-- **The Prizes** have got down off their hooks, and climb up over the rail.
-- **The Barker** hangs on three strings. One hit from him costs three hearts and throws you.
+- You have **ten hearts**, here and on every level after it. They don't grow back, but a tin of peaches gives three.
+- **The Oilskins** are coats on pegs. Some of them get down when you walk past. Two cuts, or one bullet in the hood.
+- **Mr Marrow** can't be killed with anything you carry. He is too big for the doors of the canteen and the cold store.
 
-1. Pull the **knife** out of the case in the shooting gallery, the only light still on.
-2. Four ropes hold up a lifeboat. Each is tied to an iron post with a **red lantern**. Slash each one three times, or press E.
-3. Cutting the first rope brings the Barker back. A bullet, or three slashes at his stilts, brings him down. Cut one string while he is bent over. Do it three times. He still can't get into the big top or the generator hut.
-4. Get in the boat, at the left-hand rail near the big wheel.
+1. Pull the **knife** out of the tuna on the lit stall.
+2. Cut the net off the cannery doors.
+3. Clear the three jams on the belt. Each is under a red light.
+4. Pull the lever by the canteen door. The line starts, and brings you one more fish.
+5. Cut it open for the **winch handle**. Mr Marrow would like it back.
+6. Three loads hang from the roof. Get him on to the striped square under one and cut the rope with the same red number. Do it three times.
+7. Wind up the sea door at the back and walk out. The tide has gone out, all of it.
+
+## Level 8: the night train
+
+- Now and then the train whistles twice and goes into a **tunnel**. The lamps go out and **the Passengers** get up. Sit down, in any seat, and they leave you alone.
+- **The Inspector** can be stopped for a second or two, never for good. He always goes to a call bell that rings.
+
+1. Your **ticket** is on the washstand in your berth. It says which table is yours.
+2. Take the **carriage key** from the belt of the attendant at the end of the corridor, and unlock the dining car.
+3. Lift the cover at table 7. The **brake handle** is under it.
+4. Shoot the padlock off the baggage car. The Inspector is behind it.
+5. Ring a call bell in the sleeping car (berth 5 is good), wait next door until he has gone in, run forward and pull the red lever. The sleeping car stays behind, and so does he.
+6. Go through the baggage car and past the coal, fit the handle and stop the train.
+7. Get off at the last stop.
+
+## Level 9: the theatre
+
+- **While the music plays**, the Dancers come for you and the Leading Man waltzes by himself.
+- **When it stops**, they stop, and one knock breaks them. He turns his other face round and looks for you. Crouch behind the seats.
+- A lit limelight can be swung on to him. He has to bow.
+
+1. Take a **programme** from the box office. The doors to the stalls won't open without one.
+2. Act I: up the steps on the left, through the little door, and pull the **CURTAIN** rope.
+3. Act II: take the **limes** from the store on the right of the stage, and light three limelights: left, right, and behind the last row. With all three on him he can't leave the middle of the stage.
+4. Act III: the **iron key** is in the dressing room, at the place marked YOU.
+5. Drop the iron.
+6. Leave by the stage door.
+
+## Level 1, again
+
+- **The Host** sees whatever there is light on, and he carries the light. Stay out of it.
+
+1. Turn off everything that is lit: the TV, the fire, and the living room, hall and dining room lights.
+2. When his is the only light left, come up behind him and pull the cord on his back.
+3. Follow the arrows out.
+
+## Level 10: terror
+
+- **Nobody** has no face, so it listens. Walking carries a little way and running carries a long way. It walks bent double with its arms hanging, and when it has found you it drops on to all fours.
+- It doesn't need doors. It pulls itself out of the walls.
+- Hide in a wardrobe (or under the big table), but not while it can see you, and not in the same one every time.
+- When it has gone the clocks start ticking again. If you can't hear a clock, it hasn't gone.
+- The gun is no use after the first meeting. The knife saves you once.
+- If it gets you, you wake up on the couch and keep the fuses you have found.
+
+1. The way out is the **lift** at the far end of the hall. It has no power: the box beside it needs three fuses.
+2. There is a **fuse** in each of the wrong rooms: the one that is far too big, the one that is far too low, and the one that is upside down.
+3. Put them in, and call the lift.
+4. Stay alive for 36 seconds. Then get in.
+
+## Making it worse
+
+- **The dark** (`js/game/gloom.js`). Every level is turned well down, and the torch does most of the work. Lamps sag and the torch sometimes goes out. BRIGHTNESS in the settings turns the picture up or down.
+- **Something has moved** (`js/game/moved.js`). When the torch comes back on, something in front of you may not be where it was.
+- **One more door** (`js/game/extra.js`). Go back the way you came and there can be a door that wasn't there before. It only changes while you aren't looking.
+- **They learn** (`js/game/habit.js`). Hide in the same place twice and it is the first place they look.
+- **Your heart lies**. Now and then it starts to beat when nothing is there.
+- **Different deaths** (`js/game/jump.js`, `js/game/last.js`). Every monster has its own jumpscare.
+- **Microphone** (`js/game/mic.js`). Off unless you turn it on in the settings. In levels where they listen, they can then hear you talk. The game only measures how loud you are; nothing is recorded or sent.
+
+## One more thing on every level
+
+`js/game/dread.js` gives each level up to 9 one scare that isn't a monster and can't kill you. They all work differently, only you see yours in co-op, and they wait until nothing worse is going on.
+
+| Level | What happens |
+| --- | --- |
+| 1 House | A dining chair follows you from room to room, but only moves when you aren't looking. The family portrait by the fire loses people. |
+| 2 Parking lot | Fog comes in, the rain goes silent, and the lightning shows you a crowd. |
+| 3 Motel | A light under a door, with two feet standing in it. |
+| 4 Mall | Somebody on a chair under one lamp. They have their back to you, whichever side you stand. |
+| 5 Aquarium | Hands slap the outside of the tunnel glass and keep up with you. |
+| 6 Pier | A balloon with a face follows you against the wind. It can be shot, once you have the gun. |
+| 7 Cannery | A shadow walks along the wall when you walk. Nobody is casting it. |
+| 8 Train | Another train draws level, full of passengers. One of them copies your torch. |
+| 9 Theatre | When the music stops, a searchlight looks for you. If it finds you, the Leading Man knows where you are. |
 
 ## Graphics
 
@@ -193,19 +277,28 @@ Seeded: the feeding order.
   a copper diving dress with a working lamp, and something larger behind the glass.
 - The pier: a wet deck with planar reflections, a moonlit sea, well over a thousand fairground bulbs that come on in a wave, a turning carousel with sculpted horses, a big wheel that carries you,
   sackcloth dolls that move on twos like stop motion, and a revolver with a turning cylinder, muzzle flash, smoke, bullet holes and ejected brass.
-- The storm: rain that lights up in the torch beam, lightning, lanterns, and ropes you can follow over the roofs to the boat.
+- The cannery: fog, corrugated iron, a belt that really carries fish, loads that fall and swing, coats that get up off their pegs, and a sea bed with the tide out.
+- The night train: stained glass, buttoned leather and lamplight inside, moving snow, pines and northern lights outside, tunnels with working lamps, and four carriages coupled together that sway over the joints in the rail.
+- The theatre: red velvet that hangs and opens as cloth, gold plaster, a chandelier, a painted audience, scenery that changes by itself on its ropes, limelights with real beams, and china dancers that break into pieces.
+- Level 10: the same room four times over (as it was, too low, upside down and three and a half times too big), wallpaper that stretches over a face and tears, and a creature with one continuous skin over a skeleton, whose hands and feet are planted on the floor and walls as it moves.
 - Occlusion culling: anything outside the view, or completely behind walls, isn't drawn (`js/gfx/cull.js`). Its shadow still is. Far-away coral, horses and dolls use simpler models.
+- Every level is checked for pieces that float, gaps, and faces that flicker because they lie in the same place (`js/fit.js`).
+- Sparks are drawn as streaks that cool from white to red.
 - Light scatters in the air: lamps and torches make volumetric halos on MEDIUM and up.
 - Everywhere: contact-hardening soft shadows, fine surface wear close up, a colour grade per level, light motion blur, multisampled edges, planar reflections on polished floors, a gloved hand holding the torch, raindrops on the lens outdoors, halation and a light
   sharpen in the film pass, and hooded raincoat characters with a walk cycle in co-op.
 - Cutscenes: falling through the wall and waking on the couch, TV push-in, the thirteen chimes, power-on,
-  the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out; in Level 4 the way in through the roof, the first one moving, the lights coming back, the shutter, being sold, and closing time; in Level 5 the way in, the case opening, the eye, being caught, and the dive; in Level 6 the pier at night, the dolls waking, the lights coming on, the wheel, both deaths, and the ride out. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
+  the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out; in Level 4 the way in through the roof, the first one moving, the lights coming back, the shutter, being sold, and closing time; in Level 5 the way in, the case opening, the eye, being caught, and the dive; in Level 6 the pier at night, the dolls waking, the lights coming on, the wheel, both deaths, and the ride out; in Level 7 the quay, the line starting, Mr Marrow, his end, and the tide; in Level 8 waking in the berth, meeting the Inspector, leaving him behind, being punched, and the last stop; in Level 9 the way in, the curtain going up, the spotlight, the iron, both encores, and the last door. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
 - Batched static geometry keeps draw calls low. Graphics presets are XLOW / LOW / MEDIUM / HIGH / ULTRA (menu or pause).
 - XLOW (Chromebook mode) draws at about half resolution straight to the screen: no post-processing, reflections or normal maps, simple lighting,
   quarter-size textures and far fewer triangles.
 - The first run picks a preset from the graphics chip. If frames get slow, the game draws fewer pixels, and then drops a preset if nobody has chosen one.
-- All audio is synthesised, with no recordings. Sounds are rendered in a background worker and placed in 3D; each place has its own echo, walls muffle what is behind them, and the music tightens when something is after you.
-- The voices are the game's own: a small speech synthesiser (`js/game/voice.js`) with a different voice for the caller, the Housekeeper, the Barker, the Prizes, Zora and the rest.
+- All audio is synthesised, with no recordings. Sounds are rendered in a background worker and placed in 3D; each place has its own echo, walls muffle what is behind them, and the background drops back when somebody speaks or when something is close. The music is slow, dark chords that change with each level, with a second layer when something is after you.
+- **Weight** (`js/game/foley.js`). Footsteps, doors, knocks and metal are built from noise and falling weight, not from musical notes. Each floor has its own step, something heavy shakes the picture when it walks near you, and sometimes there is one more footstep after you stop.
+- **Screams and creepy noises** (`js/game/cries.js`). Every monster has its own scream, growl and cry of pain. When nothing is happening the room goes quiet for a second and something makes a noise just out of sight: teeth, scuttling, whispering, a hum, somebody breathing in.
+- **Your heart** (`js/game/heart.js`). It is silent when nothing is near, starts as an entity comes close, quickens as it closes in and pounds when it is hunting you. The picture throbs with it, you breathe faster and the world goes dull. On levels with hearts it also beats when you are nearly dead. Whatever is nearest can be heard breathing from where it stands.
+- **Not much talking** (`js/game/banter.js`). Monsters mostly growl, click, sob and scream. They say real words only now and then, and never while hunting you. What is said near you is written at the bottom of the screen with an arrow for where it came from (VOICE TEXT in the settings turns this off).
+- The voices are the game's own: a small speech synthesiser (`js/game/voice.js`) with a different voice for the caller, the Housekeeper, the Barker, Mr Marrow, the Inspector, the Leading Man and the rest. The Dancers count in threes, and Level 9's waltz is a music box that runs down like a real one.
 
 ## Staying up
 
@@ -222,7 +315,8 @@ Seeded: the feeding order.
 - Realtime Database `tug0fwar-default-rtdb` (us-central1), with the rules in `database.rules.json`, plus Anonymous Authentication.
 - Layout: `rooms/{CODE}/meta|state|players|chat`, plus `leaderboard`.
 - Host a room, then share the 4-letter code (or `?room=CODE`). Items, doors, power, the clock and the lights are shared, and everyone sees
-  the same Watcher chase, the same Housekeeper, who hears all of you, the same Mannequins, which any of you can hold still, the same Diver, and the same Prizes, which any of you can shoot. Everybody gets a gun. The host moves the room on to the next level.
+  the same Watcher chase, the same Housekeeper, who hears all of you, the same Mannequins, which any of you can hold still, the same Diver, and the same Prizes, Oilskins, Passengers and Dancers, which any of you can shoot. Everybody gets a gun. The host moves the room on to the next level.
+  In Level 10 the fuses and the lift are shared, but each player is hunted separately.
   Other players show up as figures with name tags and their own flashlights. Up to 6 players.
 
 ## Deploy (optional)
@@ -241,10 +335,17 @@ npx firebase-tools deploy --only hosting,database
 - `js/mall/`: everything in the mall: textures, materials, layout, the Mannequin model, lighting circuits, snow, fountain, screens and cameras
 - `js/aqua/`: everything in the aquarium: water and sea life, materials, layout, the Diver model, lighting
 - `js/pier/`: everything on the pier: materials, layout, the doll and Barker models, lighting, sea, bulbs and weather
+- `js/cannery/`: everything in the cannery: materials, layout, the Oilskin and Mr Marrow models, lighting, fog and the belt
+- `js/train/`: everything on the night train: materials, the carriages and the engine, the Passenger and Inspector models, lighting, snow and tunnels
+- `js/theatre/`: everything in the theatre: materials and curtains, layout, the Dancer and Leading Man models, lighting, audience and scenery
+- `js/home/`: the Host model, for Level 1, again
+- `js/terror/`: everything in Level 10: the rooms, lighting, the Nobody model, and the wall it comes through
 - `js/intro/noclip.js`: the opening, where you fall through the wall
 - `js/codex.js`, `js/teasers.js`: the index and the level teasers
 - `js/gfx/air.js`, `js/gfx/hand.js`: light scattering in the air, and the gloved hands
+- `js/gfx/bake.js`, `js/gfx/streaks.js`, `js/gfx/flesh.js`: textures painted pixel by pixel, sparks, and teeth, eyes, hair and hands for the monsters
 - `js/dev.js`: the dev panel
+- `js/debug.js`, `js/fit.js`: console helpers and the shape checker, only loaded with `?debug`
 - `js/safety.js`: saves, freeing memory, recovering from a lost GPU, easing off the resolution
-- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `level1.js` to `level7.js`, `watchers.js`, `keeper.js`, `dummies.js`, `diver.js` and `prizes.js` (how the entities behave), `gun.js`, `knife.js`, `voice.js` (speech), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
+- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `fightlevel.js` (shared by Levels 8 and 9), `level1.js` to `level10.js`, `home.js` (Level 1, again), `watchers.js`, `keeper.js`, `dummies.js`, `diver.js`, `prizes.js`, `crew.js`, `riders.js`, `heart.js`, `banter.js` and `troupe.js` (how the entities behave), `nobody.js` (how the last one hunts), `last.js` and `up.js` (its scares, and how Level 10 starts and ends), `jump.js` (everybody else's jumpscares), `mob.js` (finding the way and seeing, for crowds), `gloom.js`, `moved.js`, `extra.js`, `habit.js`, `met.js` and `mic.js` (see Making it worse), `gun.js`, `knife.js`, `voice.js` (speech), `dread.js` (one scare for each level), `foley.js` (steps, doors, knocks), `cries.js` (screams), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
 - `js/net.js`, `js/firebase-config.js`: Firebase rooms and sync

@@ -8,6 +8,8 @@ import { UI, escapeHtml } from './game/ui.js';
 import { Sound as Audio } from './game/sound.js';
 import { blocked } from './game/watchers.js';
 import { forgetFar } from './gfx/cull.js';
+import { Home } from './game/home.js';
+import { Streaks } from './gfx/streaks.js';
 import { areaAt } from './world/house.js';
 import { inTent, inHut } from './pier/pier.js';
 import { Level1 } from './game/level1.js';
@@ -21,25 +23,45 @@ import { buildMotelWorld } from './motel/world.js';
 import { buildMallWorld } from './mall/world.js';
 import { buildAquaWorld } from './aqua/world.js';
 import { buildPierWorld } from './pier/world.js';
+import { buildCanneryWorld } from './cannery/world.js';
+import { zoneOf as canneryZone } from './cannery/cannery.js';
+import { buildTrainWorld } from './train/world.js';
+import { zoneOf as trainZone } from './train/train.js';
+import { buildTheatreWorld } from './theatre/world.js';
+import { zoneOf as theatreZone } from './theatre/theatre.js';
+import { buildTerrorWorld } from './terror/world.js';
+import { zoneOf as terrorZone } from './terror/house.js';
 import { Avatars, COLORS } from './game/avatars.js';
 import { Hand } from './gfx/hand.js';
 import { Gun } from './game/gun.js';
 import { Knife } from './game/knife.js';
+import { Heart } from './game/heart.js';
+import { Banter } from './game/banter.js';
+import { Dread } from './game/dread.js';
 import { Level7 } from './game/level7.js';
+import { Level8 } from './game/level8.js';
+import { Level9 } from './game/level9.js';
+import { Level10 } from './game/level10.js';
 import { DevPanel } from './dev.js';
 import { Codex } from './codex.js';
+import { met, spot, caught, inside } from './game/met.js';
+import { Gloom } from './game/gloom.js';
+import { Moved } from './game/moved.js';
+import { Extra } from './game/extra.js';
+import { WRITHE } from './gfx/flesh.js';
 import { TEASERS } from './teasers.js';
 import { Net } from './net.js';
 import { saves, freeScene, Governor, guardContext, crashes } from './safety.js';
+import { Mic } from './game/mic.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const params = new URLSearchParams(location.search);
-const DEBUG = params.has('debug');
+const DEBUG = params.has('debug'); if (DEBUG) await import('./fit.js');
 
 const gfx = new Gfx($('view'));
 const ui = new UI();
-const audio = new Audio();
+const audio = new Audio(), heart = new Heart(audio), banter = new Banter(audio);
 const net = new Net();
 const game = {
   gfx, ui, audio, net, mode: 'boot', name: '', color: COLORS[0], hints: 0, startTime: 0, playT: 0, players: {}, host: null, levelNo: 1,
@@ -52,24 +74,31 @@ const game = {
   get frozen() { return net.online ? !!(game.shared && game.shared.devFrozen) : game.cheat.frozen; },
   stage() { return stages[game.levelNo]; },
 };
+const dread = (game.dread = new Dread(game)), gloom = (game.gloom = new Gloom(game)), moved = (game.moved = new Moved(game)), extra = (game.extra = new Extra(game));
+const mic = (game.mic = new Mic()), LISTENS = () => [3, HOME, 10].includes(game.levelNo); let micTry = 0; // the microphone: off unless switched on, and only open in the levels that listen
 if (DEBUG) saves.key = 'fr_save_debug'; // test runs must never touch somebody's real save
 window.game = game;
 // W, level and avatars always belong to the level being played; the other one waits in `stages`
-let W, player, director, level, avatars, hand, gun, knife, dev;
+let W, player, director, level, avatars, hand, gun, knife, dev; const streaks = new Streaks();
 let probe = () => {};
 const stages = {};
 // everything that differs from level to level, apart from the level itself
 const LEVELS = {
-  1: { name: 'the front room', word: 'one', foot: 'headphones recommended · nothing is chasing you yet', end: 'YOU GOT OUT', tease: '…didn\'t you?', joined: 'woke up on the couch', exposure: 1 },
+  1: { name: 'the front room', word: 'one', foot: 'headphones on, lights off · nothing is chasing you yet', end: 'YOU GOT OUT', tease: '…didn\'t you?', joined: 'woke up on the couch', exposure: 1 },
   2: { name: 'the parking lot', word: 'two', foot: 'headphones recommended · do not stare at them', end: 'YOU DROVE OUT', tease: 'the back seat is not empty.', joined: 'is in the parking lot', exposure: 1.3, steps: 10, last: 'watchers', cls: Level2, build: (prog) => buildLotWorld(gfx, game.W.M, prog) },
   3: { name: 'the motel', word: 'three', foot: 'headphones essential · do not make a sound', end: 'YOU CHECKED OUT', tease: 'your room will be kept for you.', joined: 'has checked in', exposure: 1.15, steps: 14, last: 'housekeeping', cls: Level3, build: (prog) => buildMotelWorld(gfx, game.W.M, stages[2] && stages[2].W.M, prog) },
   4: { name: 'the mall', word: 'four', foot: 'headphones recommended · do not look away', end: 'CLOSING TIME', tease: 'please do not touch the display.', joined: 'is in the mall', exposure: 1.1, steps: 10, last: 'mannequins', cls: Level4, build: (prog) => buildMallWorld(gfx, game.W.M, prog) },
   5: { name: 'the aquarium', word: 'five', foot: 'headphones essential · he can see your light', end: 'YOU FOUND THE DOOR', tease: 'he was only looking for the porch light.', joined: 'was delivered to the aquarium', exposure: 1.1, steps: 12, last: 'the exhibit', cls: Level5, build: (prog) => buildAquaWorld(gfx, game.W.M, prog) },
   6: { name: 'the pier', word: 'six', foot: 'headphones recommended · this time you can shoot back', end: 'END OF THE PIER', tease: 'four more doors. keep the gun.', joined: 'washed up on the pier', exposure: 1.15, steps: 10, last: 'prizes', cls: Level6, build: (prog) => buildPierWorld(gfx, game.W.M, prog) },
-  7: { name: 'low tide', word: 'seven', foot: 'headphones recommended · ten hearts, four ropes, one knife', end: 'LAST ORDERS', tease: 'three more doors. keep them both.', joined: 'climbed up on to the pier', exposure: 1.18, steps: 10, last: 'prizes', cls: Level7, build: (prog) => buildPierWorld(gfx, game.W.M, prog, true) },
+  7: { name: 'the cannery', word: 'seven', foot: 'headphones recommended · ten hearts, one knife, and do not count the coats', end: 'OFF THE HOOK', tease: 'three more doors. keep them both.', joined: 'clocked in at the cannery', exposure: 1.2, steps: 10, last: 'the day shift', cls: Level7, build: (prog) => buildCanneryWorld(gfx, game.W.M, prog) },
+  8: { name: 'the night train', word: 'eight', foot: 'headphones recommended · when it goes dark, sit down', end: 'END OF THE LINE', tease: 'two more doors. he still has your ticket.', joined: 'is on the night train', exposure: 1.15, steps: 9, last: 'the passengers', cls: Level8, build: (prog) => buildTrainWorld(gfx, game.W.M, prog) },
+  9: { name: 'the theatre', word: 'nine', foot: 'headphones recommended · dance while it plays, hide when it stops', end: 'CURTAIN CALL', tease: 'time to go home.', joined: 'has taken a seat at the theatre', exposure: 1.15, steps: 10, last: 'the company', cls: Level9, build: (prog) => buildTheatreWorld(gfx, game.W.M, prog) },
+  10: { name: 'terror · a rEv1sIT', word: 'ten', foot: 'headphones essential · nobody is in here with you', end: 'THE NON-SENSICAL', tease: 'something pushed you. it had hands.', joined: 'is on the couch. it is not the same couch', exposure: 1.1, steps: 5, last: 'nobody', cls: Level10, build: (prog) => buildTerrorWorld(gfx, game.W.M, prog) },
 };
-const LAST = 7, ALL = [1, 2, 3, 4, 5, 6, 7];
-let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getItem('fr_level') || 1) || 1));
+// after Level 9 you wake up on the couch again. It uses the house from Level 1, so it is not a tenth level; it is the first one, later
+const LAST = 10, HOME = 9.5, been = localStorage.getItem('fr_home') === '1', ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, ...(been ? [HOME] : []), 10], tag = (no) => (no === HOME ? 'LEVEL 1 · AGAIN' : `LEVEL ${no}`);
+LEVELS[HOME] = { name: 'the front room', word: 'one', foot: 'headphones essential · turn off the lights', end: 'YOU GOT OUT AGAIN', tease: 'one door left. keep the gun. keep the knife.', joined: 'is back on the couch', exposure: 1, steps: 2, last: 'the lamp', cls: Home, build: async () => { const w = stages[1].W; w.scene = stages[1].scene; w.probe = stages[1].probe; w.lights.torchPower = 34; return w; } };
+let pick = +(params.get('level') || localStorage.getItem('fr_level') || 1) || 1; if (!(been && pick === HOME)) pick = Math.max(1, Math.min(LAST, Math.floor(pick)));
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
@@ -91,6 +120,7 @@ let pick = Math.max(1, Math.min(LAST, +(params.get('level') || localStorage.getI
   hand = new Hand(); hand.attach(gfx.scene); game.gun = gun = new Gun(game, hand); gun.attach(gfx.scene, 1); game.knife = knife = new Knife(game, gun); knife.attach(gfx.scene, 1); hideHand(W);
   gfx.preRender = () => W.fx.renderReflection(gfx.renderer, gfx.camera, gfx.pixelRatio);
   player.onStep = (surface, run) => { audio.step(surface, V(player.pos.x, 0.05, player.pos.z), run); if (level.onStep) level.onStep(surface, run); };
+  player.onBreath = (k, inward) => { if (audio.pant) audio.pant(k, inward); };
   const house = W, first = level;
   stages[1] = {
     W, level, avatars, scene: gfx.scene, torch: 34, exposure: 1, colliders: W.ctx.colliders,
@@ -139,7 +169,7 @@ async function enterLevel(no) {
 function release(no) {
   const st = stages[no]; if (!st) return;
   st.W.setQuality({ ...gfx.q, reflect: 0 }); hand.root.removeFromParent(); hand.glow.removeFromParent(); gun.detach(); knife.detach();
-  if (no === 1) gfx.dropProbes(st.W.M); if (st.W.dispose) st.W.dispose();
+  if (st.level.leave) st.level.leave(); if (no === 1 || no === HOME) gfx.dropProbes(st.W.M); if (st.W.dispose) st.W.dispose();
   forgetFar(); freeScene(st.scene); gfx.renderer.renderLists.dispose();
 }
 const hideHand = (w) => { for (const o of [hand.root, hand.glow, ...gun.hidden(), knife.root, knife.smear]) if (!w.fx.hideInReflection.includes(o)) w.fx.hideInReflection.push(o); };
@@ -150,11 +180,11 @@ function setQuality(q) {
 function applyStage(no) {
   const st = stages[no]; game.levelNo = no;
   ({ W, level, avatars } = st); game.level = level;
-  gfx.setScene(st.scene, no); gfx.bloom.strength = 0.55; game.exposure = st.exposure; gfx.renderer.toneMappingExposure = st.exposure * game.cheat.bright;
+  gfx.setScene(st.scene, no); gfx.bloom.strength = 0.55; game.exposure = st.exposure; gloom.begin(no);
   player.colliders = st.colliders; player.vel.set(0, 0, 0); if (W.lights.torch) W.lights.torch.userData.atEye = true;
   if (!gfx.cull.map.has(st.scene)) { const c = W.ctx; gfx.cull.attach(st.scene, c.hides || (c.walls && c.walls.length ? c.walls : c.occluders && c.occluders.length ? c.occluders.filter((k) => k.h > 1.9) : c.colliders.filter((k) => k.h))); }
   if (level.surface) player.surface = () => level.surface(); else if (no === 2) player.surface = () => 'wet'; else delete player.surface;
-  player.groundAt = level.groundAt || null; player.gy = 0; $('noise').classList.add('off'); $('faces').classList.add('hidden'); $('stare').classList.remove('on', 'hot');
+  player.groundAt = level.groundAt || null; if (avatars) avatars.groundAt = player.groundAt; player.gy = 0; $('noise').classList.add('off'); $('faces').classList.add('hidden'); $('stare').classList.remove('on', 'hot');
   gfx.grade(no);
   hand.attach(st.scene); gun.attach(st.scene, no); knife.attach(st.scene, no); hideHand(W);
   setQuality(gfx.q);
@@ -180,19 +210,20 @@ function choose(no) {
   for (const n of ALL) $(`lvl${n}`).classList.toggle('sel', n === no);
   $('tagline').innerHTML = `level ${LEVELS[no].word} · <i>${LEVELS[no].name}</i>`;
   $('foot').textContent = LEVELS[no].foot;
+  for (const n of ALL) $(`lvl${n}`).querySelector('.d').textContent = inside(n);
   loadBoard();
 }
 // ------------------------------------------------------------------ the index, and the teasers you can watch from it
 const heard = {}; // how many shots each other player has fired
 let codex = null;
 function openIndex(tab, id) {
-  if (!codex) codex = new Codex({ game, gfx, audio, levels: LEVELS, watch: playTeaser, play: (no) => { codex.hide(true); choose(no); $('btn-solo').click(); }, close: () => { $('menu').classList.remove('hidden'); choose(pick); } });
+  if (!codex) codex = game.codex = new Codex({ game, gfx, audio, levels: LEVELS, watch: playTeaser, play: (no) => { codex.hide(true); choose(no); $('btn-solo').click(); }, close: () => { $('menu').classList.remove('hidden'); choose(pick); } });
   return codex.start(tab, id);
 }
 // what kind of room the player's ears are in, and whether there is a wall between them and a sound
 const HALLS = { out: 'street', pass: 'corridor', lobby: 'lobby', pool: 'pool', hall: 'corridor', pump: 'small' };
 function spaceAt(no, e) {
-  if (no === 1) return { living: 'room', foyer: 'foyer', dining: 'room' }[areaAt(e.x, e.z)]; if (no === 2) return 'street'; if (no >= 6) return inTent(e) ? 'tent' : inHut(e) ? 'small' : 'pier';
+  if (no === 1 || no === HOME) return { living: 'room', foyer: 'foyer', dining: 'room' }[areaAt(e.x, e.z)]; if (no === 2) return 'street'; if (no === 9) return { foyer: 'lobby', house: 'theatre', stage: 'wings' }[theatreZone(e)] || 'small'; if (no === 10) return { start: 'room', hall: 'hall', low: 'small', flip: 'room', back: 'corridor', pass: 'corridor', giant: 'mall', lift: 'small' }[terrorZone(e)]; if (no === 8) return W.fx.kT > 0.6 ? 'tunnel' : { platform: 'pier', gap: 'street' }[trainZone(e)] || 'carriage'; if (no === 7) return { quay: 'pier', hall: 'hall', canteen: 'small', cold: 'small' }[canneryZone(e)]; if (no === 6) return inTent(e) ? 'tent' : inHut(e) ? 'small' : 'pier';
   const z = W.lights.zone; if (no === 3) return HALLS[z] || 'room'; if (no === 4) return { off: 'small', show: 'lobby', arc: 'foyer', hf: 'foyer' }[z] || 'mall'; return { tun: 'tunnel', dive: 'pool', pump: 'small', off: 'small', staff: 'corridor', lobby: 'lobby' }[z] || 'hall';
 }
 function earBlock() {
@@ -200,9 +231,9 @@ function earBlock() {
   return (a, b) => blocked(a, b, all.filter((k) => !k.off && !(k.ref && k.ref.off)));
 }
 function ambienceFor(no) {
-  if (no > 1) audio.leaveHouse(); if (no !== 2) audio.leaveLot(); if (no !== 3) audio.leaveMotel(); if (no !== 4) audio.leaveMall(); if (no !== 5) audio.leaveAqua(); if (no !== 6 && no !== 7) audio.leavePier();
+  if (no > 1 && no !== HOME) audio.leaveHouse(); if (no !== 2) audio.leaveLot(); if (no !== 3) audio.leaveMotel(); if (no !== 4) audio.leaveMall(); if (no !== 5) audio.leaveAqua(); if (no !== 6) audio.leavePier(); if (no !== 7) audio.leaveCannery(); if (no !== 8) audio.leaveTrain(); if (no !== 9) audio.leaveTheatre(); if (no !== 10) audio.leaveTerror();
   if (audio.ctx) { audio.score(no); audio.block = no ? earBlock() : null; audio.where = no ? (e) => spaceAt(no, e) : null; if (no) audio.space(spaceAt(no, player.pos)); }
-  if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P); else if (no === 4) audio.mallAmbience(W.P); else if (no === 5) audio.aquaAmbience(W.P); else if (no === 6) audio.pierAmbience(W.P); else if (no === 7) audio.stormAmbience(W.P); else if (no === 1) { audio.ambience(); audio.fire(V(-6.6, 0.4, 0)); audio.staticLoop(W.P.tv.pos); }
+  if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P); else if (no === 4) audio.mallAmbience(W.P); else if (no === 5) audio.aquaAmbience(W.P); else if (no === 6) audio.pierAmbience(W.P); else if (no === 7) audio.canneryAmbience(W.P); else if (no === 8) audio.trainAmbience(W.P); else if (no === 9) audio.theatreAmbience(W.P); else if (no === 10) audio.terrorAmbience(W.P); else if (no === 1 || no === HOME) { audio.ambience(); audio.fire(V(-6.6, 0.4, 0)); audio.staticLoop(W.P.tv.pos); }
 }
 async function playTeaser(no) {
   if (net.online || game.mode !== 'index') return; audio.init(); codex.hide(true); const film = gfx.film.uniforms, esc = (e) => { if (e.code === 'Escape' && director.active) director.skip(); }; addEventListener('keydown', esc);
@@ -225,7 +256,7 @@ function setupMenu() {
   const nm = $('name');
   nm.value = localStorage.getItem('fr_name') || '';
   nm.oninput = () => localStorage.setItem('fr_name', nm.value.trim().slice(0, 14));
-  for (const n of ALL) $(`lvl${n}`).onclick = () => choose(n);
+  $(`lvl${HOME}`).classList.toggle('hidden', !been); for (const n of ALL) $(`lvl${n}`).onclick = () => choose(n);
   choose(pick);
   const sv = saves.read(), cont = $('btn-continue');
   if (sv && LEVELS[sv.level]) {
@@ -233,7 +264,7 @@ function setupMenu() {
     cont.onclick = () => resumeSave(sv);
     if (sessionStorage.getItem('fr_resume')) { sessionStorage.removeItem('fr_resume'); $('menu').classList.add('hidden'); showCrash('TAPE REPAIRED', `Level ${LEVELS[sv.level].word}, right where you were.`, () => { $('crash').classList.add('hidden'); resumeSave(sv); }); }
   }
-  { const to = +sessionStorage.getItem('fr_devjump'); if (LEVELS[to]) { sessionStorage.removeItem('fr_devjump'); $('menu').classList.add('hidden'); game.name = localStorage.getItem('fr_name') || 'Guest'; showCrash('DEV PANEL', `Level ${LEVELS[to].word}, from the beginning.`, () => { $('crash').classList.add('hidden'); startGame(Math.floor(Math.random() * 1e9), false, to); }, `▶ START LEVEL ${to}`); } }
+  { const go = +sessionStorage.getItem('fr_go'), to = go || +sessionStorage.getItem('fr_devjump'); if (LEVELS[to]) { sessionStorage.removeItem('fr_devjump'); sessionStorage.removeItem('fr_go'); $('menu').classList.add('hidden'); game.name = localStorage.getItem('fr_name') || 'Guest'; showCrash(go ? 'WAKE UP' : 'DEV PANEL', `Level ${LEVELS[to].word}, from the beginning.`, () => { $('crash').classList.add('hidden'); startGame(Math.floor(Math.random() * 1e9), !!go, to); }, go ? '▶ OPEN YOUR EYES' : `▶ START ${tag(to)}`); } }
   $('btn-lite').classList.toggle('on', !!gfx.q.lite);
   $('btn-lite').querySelector('b').textContent = gfx.q.lite ? 'ON' : 'OFF';
   $('btn-lite').onclick = toggleLite; $('btn-index').onclick = () => openIndex('entities');
@@ -245,8 +276,18 @@ function setupMenu() {
       gfx.setQuality(to); $('quality').value = $('quality2').value = to;
     };
     $(v).oninput = (e) => { audio.setVolume(+e.target.value); $('volume').value = $('volume2').value = e.target.value; };
+    { const b = v === 'volume' ? 'bright' : 'bright2'; $(b).value = gloom.user; $(b).oninput = (e) => { gloom.setUser(+e.target.value); $('bright').value = $('bright2').value = e.target.value; }; }
     $(s).oninput = (e) => { player.sens = +e.target.value; localStorage.setItem('fr_sens', e.target.value); $('sens').value = $('sens2').value = e.target.value; };
   }
+  mic.onState = micText; micText(); mic.recall();
+  for (const m of ['mic', 'mic2']) $(m).onchange = async (e) => { const on = e.target.value === '1'; if (on) audio.init(); if (await mic.choose(on, audio.ctx)) micTry = 9; micText(); };
+  for (const c of ['caps', 'caps2']) { $(c).value = localStorage.getItem('fr_caps') ?? '1'; $(c).onchange = (e) => { localStorage.setItem('fr_caps', e.target.value); $('caps').value = $('caps2').value = e.target.value; }; }
+  // what is said near you, written down: who, what, and which way to look
+  const NAMES = { barker: ['THE BARKER', '#f0a040'], housekeeper: ['THE HOUSEKEEPER', '#d8a81c'], diver: ['THE DIVER', '#7fb8b0'], monger: ['MR MARROW', '#e08a6a'], inspector: ['THE INSPECTOR', '#c9a85c'], actor: ['THE LEADING MAN', '#e6c070'], prize: ['A PRIZE', '#e88ab0'], crew: ['AN OILSKIN', '#d8c850'], folk: ['A PASSENGER', '#a8b4c8'], dancer: ['A DANCER', '#e0d8e8'], dummy: ['A MANNEQUIN', '#d8c8b8'], watcher: ['SOMETHING', '#b04030'], house: ['SOMETHING', '#b04030'] };
+  audio.onSay = (who, text, at, gain, secs) => {
+    const n = NAMES[who]; if (!n || director.active || !['play', 'load'].includes(game.mode) || (localStorage.getItem('fr_caps') ?? '1') === '0') return; let side = ''; if (at) { const dx = at.x - player.pos.x, dz = at.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 24) return; const a = Math.atan2(-dx, -dz) - player.yaw, w = Math.atan2(Math.sin(a), Math.cos(a)); if (d > 0.6) side = Math.abs(w) > 2.3 ? 'b' : w > 0.65 ? 'l' : w < -0.65 ? 'r' : ''; }
+    ui.heard(n[0], n[1], escapeHtml(text.replace(/[*~]/g, '').replace(/(^|[.!?] +)([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bi\b/g, 'I')), side, secs);
+  };
   const getName = () => { const v = nm.value.trim().slice(0, 14) || `Guest${Math.floor(Math.random() * 900 + 100)}`; localStorage.setItem('fr_name', v); return v; };
   $('btn-solo').onclick = () => { game.name = getName(); startGame(Math.floor(Math.random() * 1e9), true, pick); };
   $('btn-host').onclick = async () => {
@@ -255,7 +296,7 @@ function setupMenu() {
     try {
       $('btn-host').disabled = true;
       const seed = Math.floor(Math.random() * 1e9);
-      const { code } = await net.createRoom({ name: game.name, level: pick, seed, color: COLORS[0] });
+      const { code } = await net.createRoom({ name: game.name, level: Math.min(LAST, Math.floor(pick)), seed, color: COLORS[0] });
       game.color = COLORS[0];
       await net.updateMeta({ started: false });
       openLobby(code, true);
@@ -270,7 +311,8 @@ function setupMenu() {
   $('btn-quit').onclick = async () => { saveNow(); if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-again').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-next').onclick = () => {
-    const to = Math.min(LAST, game.levelNo + 1); if (net.online) { net.updateMeta({ level: to, startedAt: Date.now() }); return; }
+    if (game.levelNo === 9 && !net.online) { startGame(Math.floor(Math.random() * 1e9), true, HOME); return; } // home is somewhere you go on your own; together, you go straight on
+    const to = Math.min(LAST, Math.floor(game.levelNo) + 1); if (net.online) { net.updateMeta({ level: to, startedAt: Date.now() }); return; }
     startGame(Math.floor(Math.random() * 1e9), true, to);
   };
   $('gate').onclick = () => { $('gate').classList.add('hidden'); lock(); };
@@ -284,11 +326,11 @@ function setupMenu() {
 
 async function loadBoard() {
   const no = pick;
-  $('board-level').textContent = `LEVEL ${no}`;
+  $('board-level').textContent = tag(no); if (no === HOME) { $('board').innerHTML = '<li><span>nobody is keeping time</span></li>'; return; }
   if (!net.ready) return;
   try {
     // one board in the database; runs of the later levels are tagged l2-… and l3-…
-    const top = (await net.topScores(120)).filter((x) => +((/^l(\d)-/.exec(x.mode || '') || [0, 1])[1]) === no).slice(0, 8);
+    const top = (await net.topScores(120)).filter((x) => +((/^l(\d+)-/.exec(x.mode || '') || [0, 1])[1]) === no).slice(0, 8);
     if (no !== pick) return;
     $('board').innerHTML = top.length ? top.map((s) => `<li><span>${escapeHtml(s.names)}</span><span>${fmt(s.time)}</span></li>`).join('') : '<li><span>nobody has got out yet</span></li>';
   } catch (e) { $('board').innerHTML = '<li><span>—</span></li>'; }
@@ -353,6 +395,16 @@ function contextLost() {
   localStorage.setItem('fr_quality', n >= 3 ? 'xlow' : step[gfx.qualityName]); const code = net.online ? net.code : null, playing = game.mode === 'play' && !code;
   showCrash('THE TAPE JAMMED', code ? `The graphics driver reset. Rejoin room ${code} to carry on.` : `The graphics driver reset. ${playing ? 'Your progress is saved. ' : ''}Graphics will come back one step lower.`, () => { if (playing) sessionStorage.setItem('fr_resume', '1'); const q = new URLSearchParams(location.search); if (code) q.set('room', code); else q.delete('room'); location.href = `${location.pathname}?${q}`; });
 }
+function hearPlayer(dt, free) {
+  const k = mic.update(dt, audio.loudness()); $('mic-dot').classList.toggle('hidden', game.mode !== 'play'); $('mic-dot').style.setProperty('--k', mic.peak.toFixed(2)); document.body.style.setProperty('--mic', mic.peak.toFixed(2));
+  if (micTry > 0 && (micTry -= dt) <= 0) { if (game.mode !== 'play' || !LISTENS()) mic.close(); micText(); }
+  mic.wait -= dt; if (free && k > 0.05 && mic.wait <= 0 && level.voice) { mic.wait = 0.28; level.voice(k); }
+}
+// what the microphone switch says about itself
+function micText() {
+  const s = mic.state, t = s === 'ask' ? 'Your browser is asking. Answer it there.' : s === 'no' ? 'Your browser said no. You can change that in its settings for this page.' : s === 'none' ? 'There is no microphone here.' : s === 'on' && micTry > 0 ? 'Say something.' : mic.want ? 'On. Headphones help, or it may hear the game instead of you.' : 'Some of them can hear your real voice, if you let them. It is only measured on this computer, never recorded or sent.';
+  for (const m of ['mic', 'mic2']) { $(m).value = mic.want ? '1' : '0'; const n = $(m + '-note'); n.firstElementChild.textContent = t; n.classList.toggle('try', s === 'on' && micTry > 0); }
+}
 async function startGame(seed, intro, no = 1, resume = null) {
   try { await begin(seed, intro, no, resume); }
   catch (e) { console.error(e); game.mode = 'error'; showCrash('THAT DIDN\'T LOAD', `Level ${LEVELS[no].word} could not be started (${e.message}). Reloading usually fixes it.`, () => location.reload(), '↻ RELOAD'); }
@@ -373,7 +425,9 @@ async function begin(seed, intro, no, resume) {
     level.music.wheels.forEach((w) => { w.userData.target = w.rotation.x = Math.PI / 10; });
   }
   if (net.online) net.sendPlayer({ lvl: no });
-  if (fresh) { await warmUp(); }
+  moved.drop(); extra.begin(no, level); dread.begin(no, level, { ...W, scene: gfx.scene });
+  if (fresh) await warmUp(); else { W.lights.update(0.016, 0, gfx.camera); W.lights.markShadows(); probe(); } // (the reflections made for the menu are of the house before the level was set out)
+  micTry = 0; if (mic.want && LISTENS()) mic.start(audio.ctx); else mic.close();
   game.mode = 'play';
   if (game.shared) { level.applyRemote(game.shared); if (level.catchUp) level.catchUp(); }
   ui.fade(0, 400); gfx.film.uniforms.fade.value = 0;
@@ -437,7 +491,7 @@ addEventListener('mousedown', (e) => {
   lock();   // try for real mouse look; if it's refused, the drag keeps working
 });
 // a click shoots if the gun is out (E still picks things up); otherwise it uses whatever you are looking at
-const press = () => { if (gun.drawn && gun.ready) gun.fire(); else if (knife.ready && !level.hover) knife.slash(); else level.interact(); };
+const press = () => { if (gun.drawn && gun.ready) gun.fire(); else if (knife.ready && !level.hover) knife.slash(); else { if (level.hover) player.tap = 1; level.interact(); } };
 addEventListener('contextmenu', (e) => { if (game.mode === 'play') e.preventDefault(); });
 function endDrag() { drag.on = false; document.body.classList.remove('dragging'); }
 addEventListener('mouseup', (e) => {
@@ -461,7 +515,7 @@ addEventListener('keydown', (e) => {
     $('pause').classList.remove('hidden'); endDrag(); return;
   }
   if (director.active) return;
-  if (e.code === 'KeyE') level.interact();
+  if (e.code === 'KeyE') { if (level.hover) player.tap = 1; level.interact(); }
   else if (e.code === 'KeyF' && level.hasTorch) { player.torch.on = !player.torch.on; audio.click(); }
   else if (e.code === 'KeyH' && !level.inspecting) { level.hint(); game.hints++; }
   else if (e.code === 'KeyN') ui.toggleNotes();
@@ -488,15 +542,15 @@ async function ending(local) {
   document.exitPointerLock && document.exitPointerLock();
   const names = net.online ? Object.values(game.players).map((p) => p.name).join(', ') : game.name;
   $('end-title').textContent = LEVELS[no].end;
-  $('end-sub').textContent = `level ${no} complete`;
+  $('end-sub').textContent = no === HOME ? 'level 1 complete, again' : `level ${no} complete`; if (no === 9 && !DEBUG) try { localStorage.setItem('fr_home', '1'); } catch { /* a private window */ }
   $('end-tease').textContent = LEVELS[no].tease;
   $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}${no > 1 ? `<br>DEATHS ${level.deaths}` : ''}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>${game.dev ? '<br><span style="font-size:18px;color:#ff8a66">DEV RUN · not on the leaderboard</span>' : ''}`;
-  $('btn-next').textContent = `CONTINUE → LEVEL ${no + 1}`; $('end-wait').textContent = `Waiting for the host to go on to level ${no + 1}…`;
+  $('btn-next').textContent = no === 9 && !net.online ? 'WAKE UP' : `CONTINUE → LEVEL ${Math.floor(no) + 1}`; $('end-wait').textContent = `Waiting for the host to go on to level ${no + 1}…`;
   $('btn-next').classList.toggle('hidden', no >= LAST || !game.isHost());
   $('end-wait').classList.toggle('hidden', no >= LAST || game.isHost());
   $('end').classList.remove('hidden');
   ui.hud(false);
-  if (local && net.ready && elapsed > 15 && !DEBUG && !game.dev) net.submitScore({ names, time: elapsed, mode: `${no > 1 ? `l${no}-` : ''}${net.online ? 'coop' : 'solo'}` }).catch(() => {});
+  if (local && no !== HOME && net.ready && elapsed > 15 && !DEBUG && !game.dev) net.submitScore({ names, time: elapsed, mode: `${no > 1 ? `l${no}-` : ''}${net.online ? 'coop' : 'solo'}` }).catch(() => {});
 }
 
 async function houseEnding() {
@@ -575,7 +629,7 @@ function frame(dt) {
   if (game.mode === 'load' || game.mode === 'error') return; // the next level is still being built
   // alone, a paused game really is paused: nothing walks up to you while you're in the menu
   if (!net.online && game.mode === 'play' && (dev.open || !$('pause').classList.contains('hidden') || (!$('gate').classList.contains('hidden') && !director.active))) dt = 0;
-  t += dt; game.playT += dt;
+  t += dt; game.playT += dt; WRITHE.value += dt;
   const T = player.torch;
   if (game.mode === 'index') codex.update(dt);
   else if (game.mode === 'menu' || game.mode === 'lobby') {
@@ -607,16 +661,24 @@ function frame(dt) {
   }
   // torch light follows the hand
   const torchOn = T.on && level && level.hasTorch && !director.active;
+  gloom.update(dt, { mode: game.mode, level, cut: director.active, fear: heart.fear, torch: torchOn, calm: audio.danger < 0.35 && heart.fear < 0.25 });
   const tl = W.lights.torch;
-  game.beam = (game.beam || 0) + ((torchOn ? stages[game.levelNo].torch * (level.torchK ?? 1) : 0) - (game.beam || 0)) * Math.min(1, dt * 14); tl.intensity = game.beam * gfx.air.nearK; // eased off up close, or a wall at arm's length is a white disc
+  game.beam = (game.beam || 0) + ((torchOn ? stages[game.levelNo].torch * (level.torchK ?? 1) : 0) - (game.beam || 0)) * Math.min(1, dt * 14); tl.intensity = game.beam * gfx.air.nearK * gloom.torch; // eased off up close, or a wall at arm's length is a white disc
   tl.position.copy(T.pos); tl.target.position.copy(T.pos).add(T.dir);
-  if (director.lamp) { tl.intensity = director.lamp; tl.position.copy(director.pos); tl.position.y -= 0.22; tl.position.x += 0.16; tl.target.position.copy(director.look); } // a light on the camera, for the teasers
+  if (director.lamp) { tl.intensity = director.lamp / gloom.now; tl.position.copy(director.pos); tl.position.y -= 0.22; tl.position.x += 0.16; tl.target.position.copy(director.look); } // a light on the camera, for the teasers
   { const gk = `${gun.have}${gun.drawn}${knife.wanted}`; if (gk !== game._gk) { game._gk = gk; $('keys').textContent = keysText(); } }
   gun.update(dt, gfx.camera, player); knife.update(dt, gfx.camera, player); hand.update(dt, gfx.camera, player, torchOn, game.mode === 'play' && level.hasTorch && T.on && player.enabled && !director.active && !level.focus && !level.inspecting && !director.handback);
   gfx.film.uniforms.wet.value += ((level.wetLens || 0) - gfx.film.uniforms.wet.value) * Math.min(1, dt * 1.5);
   W.lights.update(dt, t, gfx.camera);
-  W.fx.update(dt, t, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir }); gfx.air.update(dt, t, game.alt || W.lights, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir }); if (gfx.air.on && W.fx.beam) W.fx.beam.visible = false;
+  W.fx.update(dt, t, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir }); if (W.fx.sparks) { if (!W.fx._sk) { W.fx._sk = true; if (W.fx.sparkPts) W.fx.sparkPts.material.size *= 0.5; } streaks.draw(stages[game.levelNo].scene, W.fx.sparks, gfx.camera); } gfx.air.update(dt, t, game.alt || W.lights, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir }); if (gfx.air.on && W.fx.beam) W.fx.beam.visible = false;
   if (audio.ok && level.danger && level.running && (game._dt = (game._dt || 0) - dt) <= 0) { game._dt = 0.3; const d = level.danger(); if (Math.abs(d - audio.danger) > 0.03) audio.tension(d); } // the music knows
+  banter.update(dt, game.levelNo, level, player, game.mode === 'play' && level.running && !director.active && !level.dying && !game.frozen);
+  { // your heart: what is near, and how near
+    const on = game.mode === 'play' && level.running, cut = director.active; if (!on && heart.fear) heart.reset(); heart.update(dt, { threats: on && level.threats ? () => level.threats() : null, pos: player.pos, low: on && level.hp !== undefined ? Math.max(0, 0.4 - level.hp / (level.HP || 10)) / 0.4 : 0, quiet: cut || !on, dead: !!level.dying, yaw: player.yaw, level });
+    if (on && !cut && !level.dying) spot(dt, game.levelNo, level, player.pos, gfx.camera, audio.block); if (level.dying && !game._died) caught(game.levelNo, level, player.pos); game._died = !!level.dying;
+    gfx.film.uniforms.beat.value = heart.throb; player.scare = cut ? 0 : heart.fear; if (audio.ok && audio.numb) { audio.numb(cut || !on ? 0 : Math.max(0, heart.fear - 0.55) / 0.45); audio.calm = on && !cut && heart.fear < 0.3 && audio.danger < 0.45; if ((game._pr = (game._pr || 0) - dt) <= 0) { game._pr = 0.12; const q = on && !cut && !level.dying && heart.fear > 0.05 && heart.at && heart.near < 9 ? heart.at : null; audio.presence(q, q ? (1 - heart.near / 9) ** 1.3 : 0); } } const b = Math.round(heart.throb * 20); if (b !== game._hb) { game._hb = b; $('objective').style.setProperty('--beat', (b / 20).toFixed(2)); }
+  }
+  const free = game.mode === 'play' && level.running && !director.active && !level.dying && !level.inspecting && !game.frozen, calm = audio.danger < 0.35 && heart.fear < 0.25; if (mic.open) hearPlayer(dt, free); moved.update(dt); dread.update(dt, free, calm); extra.update(dt, free, calm);
   if (audio.ok) audio.listener(gfx.camera, new THREE.Vector3(0, 0, -1).applyQuaternion(gfx.camera.quaternion));
   for (const l of [W.lights.key, W.lights.torch]) if (l && l.castShadow) l.shadow.autoUpdate = l.intensity > 0; // a lamp that is off needs no shadow map
   gfx.render(dt, t);

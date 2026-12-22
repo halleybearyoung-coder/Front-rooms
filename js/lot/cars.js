@@ -112,7 +112,7 @@ export function buildCar(M, type, paint, { flat = -1, plate = 'AB 1996', seed = 
   for (const z of T.doors.slice(1, T.panel ? 1 : 3)) if (z > G.rt + 0.2) patch(z - 0.045, z + 0.045, 1, 0, GS + 1, 0.008, M.carBlack); // B pillars
   patch(G.rt, G.wt + 0.3, 14, 0, 1, 0.007, M.carBlack);                          // window rubber
   for (const s of [-1, 1]) { // mirrors, wipers
-    const mz = G.wb - 0.18, my = yb(mz) + 0.1; add(rb(0.15, 0.1, 0.08, 0.025, 3), M.carBlack, s * (T.w + 0.05), my, mz); add(rb(0.05, 0.03, 0.05, 0.01, 1), M.carBlack, s * (T.w - 0.03), my - 0.04, mz);
+    const mz = G.wb - 0.18, my = yb(mz) + 0.1; add(rb(0.15, 0.1, 0.08, 0.025, 3), M.carBlack, s * (T.w + 0.05), my, mz); add(rb(0.14, 0.03, 0.05, 0.01, 1), M.carBlack, s * (T.w - 0.045), my - 0.04, mz);
     const w = add(new THREE.BoxGeometry(0.42, 0.012, 0.012), M.carBlack, s * 0.3 - 0.05, yb(G.wb) + 0.07, G.wb - 0.07); w.rotation.set(0, 0.12, 0.1);
   }
 
@@ -125,6 +125,7 @@ export function buildCar(M, type, paint, { flat = -1, plate = 'AB 1996', seed = 
     add(rb(0.36, 0.2, 0.06, 0.03, 2), M.chrome, s * hx, ny, nz - 0.03);
     lampAt(lens, lights.head, 0.3, 0.145, s * hx, ny, nz - 0.005);
     lampAt(amber, lights.amber, 0.075, 0.13, s * (hx + 0.215), ny, nz - 0.075);
+    { const h = T.panel ? 0.62 : 0.3, ty = topY(-L + 0.2) - (T.panel ? 0.4 : 0.25); add(rb(0.35, h, 0.3, 0.03, 2), M.carBlack, s * (planW(-L + 0.12) - 0.17), ty, -L + 0.17); }
     lampAt(tail, lights.tail, 0.3, T.panel ? 0.34 : 0.15, s * (planW(-L + 0.12) - 0.17), topY(-L + 0.2) - (T.panel ? 0.32 : 0.2), -L + 0.025);
     lampAt(amber, lights.amber, 0.1, 0.08, s * (planW(-L + 0.12) - 0.17), topY(-L + 0.2) - (T.panel ? 0.54 : 0.325), -L + 0.025);
   }

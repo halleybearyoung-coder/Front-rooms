@@ -21,16 +21,18 @@ function fibreglass(o, seed) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 bp = vBP + ${seed.toFixed(1)}*3.7; float ax = abs(vBP.x); float dirt = dn(bp*5.0)*0.6 + dn(bp*17.0)*0.4; dSoft = dirt;
         float sm = max(max(seam(vBP.y-1.086, 0.0035)*step(ax,0.17), seam(vBP.y-1.562, 0.003)*step(ax,0.07)), max(seam(vBP.y-0.957, 0.003)*step(0.18,ax), max(seam(vBP.y-1.2, 0.003)*step(0.17,ax), seam(vBP.y-0.525, 0.003)*step(vBP.y,0.6)*step(ax,0.17))));
-        float where = smoothstep(0.54, 0.76, dn(bp*3.1+4.0)); dCrk = smoothstep(0.022, 0.004, crack(vBP*13.0 + ${seed.toFixed(1)}))*where*0.8; float chip = smoothstep(0.80, 0.83, dn(bp*13.0+9.0))*step(0.55, where);
+        float where = smoothstep(0.40, 0.66, dn(bp*3.1+4.0)); dCrk = smoothstep(0.022, 0.004, crack(vBP*13.0 + ${seed.toFixed(1)}))*where*0.8; float chip = smoothstep(0.80, 0.83, dn(bp*13.0+9.0))*step(0.55, where);
         diffuseColor.rgb *= 0.80 + 0.26*dirt; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.80,0.68,0.50), smoothstep(0.52,0.8,dn(bp*2.2))*0.55);
-        diffuseColor.rgb *= 1.0 - 0.86*max(sm, dCrk); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30,0.25,0.19), chip*0.9);`)
+        diffuseColor.rgb *= 1.0 - 0.86*max(sm, dCrk); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30,0.25,0.19), chip*0.9);
+        { // it has run out of the eyes and out of the mouth, and dried
+          float fr = smoothstep(0.02, 0.05, vBP.z), n1 = dn(vec3(vBP.x*170.0, vBP.y*9.0, 3.0)), n2 = dn(vec3(vBP.x*60.0, vBP.y*5.0, 8.0)); float tear = smoothstep(0.010, 0.002, abs(ax - 0.031 - 0.004*sin(vBP.y*90.0)))*smoothstep(1.716, 1.700, vBP.y)*smoothstep(1.56 + 0.12*n1, 1.60 + 0.12*n1, vBP.y); float mth = smoothstep(0.050, 0.030, ax + 0.02*n1)*smoothstep(1.672, 1.655, vBP.y)*smoothstep(1.18 + 0.36*n2, 1.24 + 0.36*n2, vBP.y); float gm = max(tear*0.85, mth*(0.45 + 0.55*n1))*fr; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055,0.006,0.004), gm*0.92); dSoft -= gm*0.5; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (dSoft-0.5)*0.35 + dCrk*0.4, 0.08, 1.0);');
   });
 }
 let DUMMY = null;
 export function dummyMaterials() {
   if (DUMMY) return DUMMY; const M = {}, phys = (o) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = 1; return m; };
-    M.dummy = fibreglass({ color: 0xcdbba6 }, 1); M.dummyBlack = fibreglass({ color: 0x15141a, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }, 2); const f = TX.fabric({ base: '#e6e6e6', accent: '#dcdcdc', size: 512, seed: 81, pattern: false }); M.cloth = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(1.1), roughness: 0.92, sheen: 0.35, sheenRoughness: 0.5, sheenColor: V3(0.5, 0.48, 0.45), vertexColors: true, side: THREE.DoubleSide }); M.cloth.defines = { ...M.cloth.defines, NO_MICRO: '' };
+    M.dummy = fibreglass({ color: 0x9d907e }, 1); M.dummyBlack = fibreglass({ color: 0x15141a, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }, 2); const f = TX.fabric({ base: '#e6e6e6', accent: '#dcdcdc', size: 512, seed: 81, pattern: false }); M.cloth = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(1.1), roughness: 0.92, sheen: 0.35, sheenRoughness: 0.5, sheenColor: V3(0.5, 0.48, 0.45), vertexColors: true, side: THREE.DoubleSide }); M.cloth.defines = { ...M.cloth.defines, NO_MICRO: '' };
   return (DUMMY = M);
 }
 // one slider brings the whole place back to life
