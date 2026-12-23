@@ -700,7 +700,7 @@ export class Level1 extends LevelBase {
     await D.play(async (d) => {
       await fall.run(d); fall.dispose();
       // somebody's couch
-      d.dof(null); ui.eyes('closed'); d.fov = 70; d.setShot(V(-2.65, 0.68, 1.42), V(-2.0, 2.9, 0.2), 0.35); d.fade(0, 0.1); await d.wait(1.4);
+      d.dof(null); ui.eyes('closed'); d.fov = 70; d.setShot(V(-2.65, 0.68, 1.42), V(-2.0, 2.9, 0.2), 0.35); d.fade(0, 0.1); await d.wait(0.6);
       ui.eyes('half'); A.heartbeat(2); await d.wait(1.2); ui.eyes('closed'); await d.wait(0.5); ui.eyes('open'); d.sub('You remember the hallway. You remember falling.', 3.2);
       await d.move({ path: [V(-2.65, 0.68, 1.42)], look: [V(-2.0, 2.9, 0.2), V(-1.8, 2.6, -0.4)], dur: 3.2, ez: 'sine' }); await d.blink(1); d.sub('This is not your couch.', 2.8);
       await d.move({ path: [V(-2.65, 0.68, 1.42), V(-2.5, 1.05, 1.15), V(-2.2, 1.62, 0.5)], look: [V(-1.8, 2.6, -0.4), V(-2.0, 1.2, -2.5), V(-2, 1.0, -3.5)], dur: 3.4, ez: 'inOut', roll: 0 });

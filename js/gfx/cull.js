@@ -11,19 +11,20 @@ const LODS = new Set();
 export function farVersion(mesh, geo, d) { mesh.userData.lod = { near: mesh.geometry, far: geo, d, now: false }; LODS.add(mesh); return mesh; }
 export function forgetFar() { for (const m of LODS) { m.userData.lod.far.dispose(); m.geometry = m.userData.lod.near; } LODS.clear(); } // the level has gone
 export function lowDetail(on) { for (const m of LODS) { const L = m.userData.lod; m.geometry = on || L.now ? L.far : L.near; } }
-const PAD = 0.12, TINY = 0.0016;
+const PAD = 0.05, TINY = 0.0016;
 export class Culler {
   constructor(renderer) {
     this.on = true; this.stat = { units: 0, hidden: 0, tiny: 0, ms: 0 }; this.map = new WeakMap(); this.known = new WeakMap(); this.hid = []; this.v = new THREE.Vector3(); this.b = new THREE.Box3(); this.near = [];
     const sm = renderer.shadowMap, base = sm.render.bind(sm); // lamps look at everything. The torch is held next to your eye, so what you can't see, it can't light
     sm.render = (lights, scene, camera) => { if (!this.hid.length || !lights.length) return base(lights, scene, camera); const far = lights.filter((l) => !l.userData.atEye), near = lights.filter((l) => l.userData.atEye); if (far.length) { this.show(); base(far, scene, camera); this.hide(); } if (near.length) base(near, scene, camera); };
   }
-  // walls: [{x0,x1,z0,z1,h,ref}]. Pieces of the same wall that touch are joined, so a long wall hides long things. A shut door is a
+  // walls: [{x0,x1,z0,z1,h,ref}]. Anything marked clear or glass can be seen through, so it hides nothing. Pieces of the same wall that touch are joined, so a long wall hides long things. A shut door is a
   // piece of wall like any other, so all of it is worked out again whenever one opens or shuts
   walls(list) {
-    const W = list.filter((w) => !(w.ref || w).off && w.h > 1.3 && !w.clear && Math.max(w.x1 - w.x0, w.z1 - w.z0) > 0.7).map((w) => ({ x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: w.y0 ?? -0.5, h: w.h, ref: w.ref || w })); let go = true; const eq = (a, b) => Math.abs(a - b) < 0.02;
+    const W = list.filter((w) => !(w.ref || w).off && w.h > 1.3 && !w.clear && !(w.ref || w).glass && Math.max(w.x1 - w.x0, w.z1 - w.z0) > 0.7).map((w) => ({ x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: w.y0 ?? -0.5, h: w.h, ref: w.ref || w })); let go = true; const eq = (a, b) => Math.abs(a - b) < 0.02;
     while (go) { go = false; for (let i = 0; i < W.length && !go; i++) for (let j = i + 1; j < W.length; j++) { const a = W[i], b = W[j]; if (!eq(a.h, b.h) || a.door || b.door) continue; const x = eq(a.x0, b.x0) && eq(a.x1, b.x1) && a.z0 <= b.z1 + 0.03 && b.z0 <= a.z1 + 0.03, z = eq(a.z0, b.z0) && eq(a.z1, b.z1) && a.x0 <= b.x1 + 0.03 && b.x0 <= a.x1 + 0.03; if (x || z) { W[i] = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), z0: Math.min(a.z0, b.z0), z1: Math.max(a.z1, b.z1), y0: a.y0, h: a.h, ref: a.ref }; W.splice(j, 1); go = true; break; } } }
-    return W;
+    // only the core of a wall hides things: paint, windows and pictures on its near side sit inside or against the box, and must stay
+    for (const w of W) { const x = w.x1 - w.x0, z = w.z1 - w.z0; if (Math.min(x, z) > 0.03) { if (x < z) { w.x0 += x / 2 - 0.012; w.x1 -= x / 2 - 0.012; } else { w.z0 += z / 2 - 0.012; w.z1 -= z / 2 - 0.012; } } } return W;
   }
   attach(scene, list) { this.map.set(scene, { list, sig: this.sig(list), walls: this.walls(list), units: null, seen: -1, n: 0 }); }
   sig(list) { let s = 7; for (const w of list) s = (s * 31 + ((w.ref || w).off ? 1 : 2)) | 0; return s; }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as TX from '../gfx/textures.js';
 import * as LT from './textures.js';
 import { addGrime } from '../gfx/shaders.js';
+import { bake, grain, fbm, hash, sm } from '../gfx/bake.js';
 
 const n2 = (s) => new THREE.Vector2(s, s);
 const NOISE2 = /* glsl */`
@@ -87,14 +88,15 @@ export async function makeLotMaterials(M0, progress = () => {}) {
   await step('concrete', () => {
     const p = TX.plaster({ base: '#7b7a74', seed: 61, bumps: 1.6 });
     M.concrete = std({ map: p.map, normalMap: p.normalMap, roughness: 0.72 }, 1 / 1.6, { amount: 0.55, stains: 0.8, floorDark: 0.35, seed: 3 });
-    M.stucco = std({ map: p.map, normalMap: p.normalMap, color: 0x9a9488, roughness: 0.85 }, 1 / 2.2, { amount: 0.6, stains: 1.0, floorDark: 0.5, seed: 9 });
+    M.stucco = std({ map: p.map, normalMap: p.normalMap, color: 0x9a9488, roughness: 0.85 }, 1 / 2.2, { amount: 0.6, stains: 1.0, floorDark: 0.5, seed: 9, ceiling: 5.6, peel: 0.98 });
     M.curbRed = std({ map: p.map, normalMap: p.normalMap, color: 0x8a2a20, roughness: 0.7 }, 1 / 1.6, { amount: 0.7, stains: 0.9, seed: 5 });
     M.yellow = std({ map: p.map, color: 0xb88a1c, roughness: 0.6 }, 1 / 1.6, { amount: 0.7, stains: 0.9, seed: 6 });
   });
   await step('storefront', () => {
     const k = TX.brick({ seed: 53 });
-    M.brick = std({ map: k.map, normalMap: k.normalMap, normalScale: n2(1), color: 0xa8a098, roughness: 0.85 }, 1 / 1.3, { amount: 0.55, stains: 0.9, floorDark: 0.5, seed: 14 });
-    M.ply = std({ map: LT.plywood(3), roughness: 0.9 }, 1 / 1.2, { amount: 0.5, stains: 0.9, seed: 2 });
+    M.brick = std({ map: k.map, normalMap: k.normalMap, normalScale: n2(1), color: 0xa8a098, roughness: 0.85 }, 1 / 1.3, { amount: 0.55, stains: 0.9, floorDark: 0.5, seed: 14, ceiling: 5.6 });
+    const G = [0, 1, 2].map((i) => grain([150, 112, 70], [92, 62, 36], { n: 3, long: 26, fig: 1.6, seed: 21 + i * 6 })), pw = bake(1024, 1.4, (u, v) => { const i = Math.floor(v * 3), f = v * 3 - i, g = G[i](u + i * 0.31, v), t = 0.8 + 0.3 * hash(i, 4, 9), e = sm(0, 0.03, Math.min(f, 1 - f)); let k = 1; for (let q = 0; q < 3; q++) { const d = Math.hypot((u - hash(i, q, 3)) * 1.6, (f - 0.2 - 0.6 * hash(i, q, 5)) / 3) * 34; k *= 1 - 0.62 * Math.exp(-d * d) - 0.16 * Math.exp(-((d - 1.7) ** 2) * 3); } const wet = sm(0.5, 0.75, fbm(u * 5, v * 5, 5, 5, 77)), c = t * k * (1 - 0.35 * wet) * (0.4 + 0.6 * e); return [g[0] * c, g[1] * c, g[2] * c * 0.95, g[3] * 0.8 + e * 0.5 + k * 0.2]; });
+    M.ply = std({ ...pw, roughness: 0.88 }, 1 / 1.41, { amount: 0.5, stains: 0.9, seed: 2 });
     M.wallpaper = M0.wallLiving; M.carpet = M0.carpet; M.couch = M0.couch; M.woodDark = M0.woodDark; M.linen = M0.linen;
   });
   await step('fences', () => {
@@ -105,9 +107,9 @@ export async function makeLotMaterials(M0, progress = () => {}) {
   });
   await step('car paint', () => {
     // sun-dead paint under a wet film: dull base, glossy clear coat
-    const paint = (color, seed, rough = 0.55) => phys({ color, roughness: rough, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.16 }, 1, { amount: 0.65, stains: 1.0, floorDark: 0.75, scale: 1.4, seed });
+    const paint = (color, seed, rough = 0.55) => phys({ color, roughness: rough, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.16 }, 1, { amount: 0.65, stains: 1.0, floorDark: 0.75, scale: 1.4, seed, rich: 0.22 });
     M.cars = { cream: paint(0xb0a482, 1), maroon: paint(0x6e1c20, 2), blue: paint(0x2c4a6a, 3), green: paint(0x33523f, 4), silver: paint(0x858a90, 5, 0.4), brown: paint(0x5e4028, 6), white: paint(0xa8a69e, 7), teal: paint(0x2a6668, 8) };
-    M.carGlass = phys({ color: 0x05070a, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6 }, 1, { amount: 0.3, stains: 0.5, scale: 2, seed: 4 });
+    M.carGlass = phys({ color: 0x05070a, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6 }, 1, { amount: 0.3, stains: 0.5, scale: 2, seed: 4, rich: 0 });
     M.carBlack = std({ color: 0x0b0b0c, roughness: 0.6 });
     M.tyre = std({ color: 0x101011, roughness: 0.92 });
     M.rust = std({ color: 0x4a2412, roughness: 0.95 }, 1, { amount: 0.8, stains: 1, seed: 8 });

@@ -149,6 +149,16 @@ body.armed #crosshair { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; back
 #board li span:first-of-type { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .foot.warn { margin-top: 6px; color: #8a5a48; }
 .foot { margin-top: 18px; font-size: 16px; color: #6f6652; letter-spacing: 2px; }
+.by { margin-top: 12px; padding: 0; align-self: flex-start; border: 0; background: none; font-family: 'IM Fell English', serif; font-size: 20px; color: #a89c7c; cursor: pointer; text-shadow: inherit; } .by b { font-weight: 400; color: #efe5c8; } .by span { margin-left: 10px; font-family: 'VT323'; font-size: 15px; letter-spacing: 2px; color: #8a8068; border-bottom: 1px solid rgba(201,185,138,.35); } .by:hover b, .by:hover span, .by:focus-visible span { color: #ffd27a; }
+
+/* the credits (js/game/credits.js) */
+#credits { position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #000; opacity: 0; transition: opacity .6s; cursor: default; user-select: none; } #credits.on { opacity: 1; }
+.cr-strip { position: absolute; left: 50%; top: 0; width: min(760px, 92vw); padding-bottom: 6vh; text-align: center; font-family: 'IM Fell English', serif; color: #efe5c8; will-change: transform; }
+.cr-title { font-size: clamp(38px, 8.5vh, 92px); letter-spacing: .1em; margin-bottom: 13vh; white-space: nowrap; } .cr-what { margin-top: 8.5vh; margin-bottom: 1.2vh; font-style: italic; font-size: clamp(17px, 2.5vh, 26px); color: #9a8f74; } .cr-who { font-size: clamp(24px, 4vh, 42px); line-height: 1.3; } .cr-big { font-size: clamp(32px, 6.6vh, 70px); letter-spacing: .06em; line-height: 1.2; }
+.cr-row { display: flex; justify-content: space-between; gap: 24px; padding: .8vh 0; font-size: clamp(19px, 3vh, 32px); } .cr-row > :first-child { flex: 1; text-align: right; } .cr-row > :last-child { flex: 1; text-align: left; font-style: italic; color: #9a8f74; }
+.cr-small { margin-top: 7vh; font-size: clamp(16px, 2.3vh, 24px); color: #b5a988; } .cr-small + .cr-small { margin-top: 2vh; }
+.cr-last { position: absolute; left: 0; right: 0; top: 48%; text-align: center; font-family: 'Special Elite', monospace; font-size: clamp(20px, 3.2vh, 34px); color: #efe5c8; } .cr-tip { position: absolute; right: 28px; bottom: 20px; font-family: 'VT323'; font-size: 16px; letter-spacing: 2px; color: #5c543f; }
+#credits::before, #credits::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; height: 16vh; pointer-events: none; } #credits::before { top: 0; background: linear-gradient(#000, transparent); } #credits::after { bottom: 0; background: linear-gradient(transparent, #000); }
 
 #lobby, #pause, #end { background: rgba(0,0,0,.72); }
 .lobby-box, .pause-box, .end-box { width: 470px; padding: 26px; border: 1px solid rgba(201,185,138,.45); background: rgba(12,10,8,.85); display: flex; flex-direction: column; gap: 12px; text-align: center; }
@@ -296,6 +306,8 @@ body.armed #faces { top: 17%; }
 .ix-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; } .ix-list button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; padding: 8px 12px; color: #cfc6ad; background: rgba(14,11,8,.6); border: 1px solid transparent; border-left: 3px solid rgba(201,185,138,.3); }
 .ix-list b { font-family: 'IM Fell English', serif; font-weight: 400; font-size: 21px; color: #e6dcbf; } .ix-list i { font-style: normal; font-size: 16px; color: #8a8068; white-space: nowrap; } .ix-list button:hover { background: rgba(50,40,26,.7); } .ix-list button.on { border-left-color: #ffcc66; background: rgba(80,58,30,.6); }
 .ix-more { padding: 10px 12px; font-size: 17px; line-height: 1.2; color: #8a8068; }
+@media (max-height: 860px) { .ix-list { gap: 4px; } .ix-list button { padding: 4px 12px; } .ix-more { padding: 4px 12px; font-size: 15px; } }
+.ix-list button.ix-next { border-left-color: #6b1f16; } .ix-list button.ix-next b { color: #e2b7a4; }
 .ix-card { width: 330px; flex: none; align-self: center; max-height: 100%; overflow-y: auto; padding: 20px 22px; background: rgba(9,8,6,.74); border: 1px solid rgba(201,185,138,.3); cursor: default; display: flex; flex-direction: column; gap: 10px; }
 .ix-card h3 { font-family: 'IM Fell English', serif; font-weight: 400; font-size: 34px; line-height: 1; color: #efe5c8; text-wrap: balance; } .ix-meta { font-size: 18px; letter-spacing: 1px; color: #b5a988; } .ix-danger { color: #ff6a48; letter-spacing: 2px; } .ix-danger s { text-decoration: none; color: rgba(255,106,72,.22); }
 .ix-card p { font-family: 'Special Elite', serif; font-size: 16px; line-height: 1.4; color: #ddd3b8; } .ix-card dt { font-size: 17px; letter-spacing: 2px; color: #ffcc66; margin-top: 8px; } .ix-card dd { margin: 1px 0 0; font-size: 20px; line-height: 1.15; color: #e6dcbf; } .ix-card .btn { margin-top: 4px; }
@@ -310,4 +322,6 @@ body.armed #faces { top: 17%; }
 @media (max-height: 800px) {
   #menu { padding: 12px 5vw; } .menu-left { gap: 7px; } #menu .title { font-size: 46px; line-height: 1; white-space: nowrap; } #menu .tagline { font-size: 18px; margin: 0; }
   #menu .coop { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; } #menu .coop-head, #menu .coop .note { grid-column: 1 / -1; } #menu .coop .note { font-size: 14px; } #menu .settings { gap: 2px 14px; padding-top: 6px; } #menu .settings .mic-note { font-size: 14px; } #menu #name, #menu #code { font-size: 20px; padding: 2px 8px; } #menu .btn.primary { padding-top: 6px; padding-bottom: 6px; }
+  #menu .levels { gap: 6px; } #menu .levels .lvl { padding: 4px 10px; } #menu .coop { padding-top: 7px; } #menu .lite { padding-top: 4px; padding-bottom: 4px; }
 }
+.app-bar { display: flex; gap: 8px; } .app-bar .btn { flex: 1 1 0; font-size: 18px; padding: 5px 8px; opacity: .8; } .app-bar .btn:hover { opacity: 1; } .menu-right .app-bar { margin-bottom: 16px; }

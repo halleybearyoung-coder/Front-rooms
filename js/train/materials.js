@@ -44,5 +44,6 @@ export async function makeTrainMaterials(M0, progress = () => {}) {
     const br = bake(512, 4, (u, v) => { const n = 8, r = Math.floor(v * n * 2), a = (u * n + (r % 2 ? 0.5 : 0)) % n, i = Math.floor(a), fu = a - i, fv = v * n * 2 - r, e = Math.min(fu, 1 - fu, fv * 0.5, (1 - fv) * 0.5), t = sm(0.02, 0.06, e), k = hash(i, r, 2), s2 = fbm(u * 4, v * 4, 4, 4, 7), g = (0.5 + 0.35 * k) * (1 - 0.45 * s2); return [mix(40, 120 * g, t), mix(36, 92 * g, t), mix(32, 78 * g, t), t * 0.5 + k * 0.1]; }); M.tun = new THREE.MeshBasicMaterial({ map: br.map, vertexColors: true, fog: false });
     M.paper = std({ color: 0xcfc4a4, roughness: 0.9, side: THREE.DoubleSide }); M.crowd = { straw: std({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }) }; M.strap = phys({ color: 0x35180c, roughness: 0.45, clearcoat: 0.4 });
   });
-  void M0; return M;
+  void M0; for (const [k, seed] of [['wood', 4], ['woodD', 7], ['panel', 9]]) addGrime(M[k], { amount: 0.25, scale: 0.6, stains: 0.35, ceiling: 2.9, floorDark: 0.3, seed, rich: 0.5 }); for (const [k, seed] of [['body', 5], ['green', 8]]) addGrime(M[k], { amount: 0.35, scale: 0.5, stains: 0.6, ceiling: 40, floorDark: 0.3, seed, rich: 0.6 });
+  return M;
 }

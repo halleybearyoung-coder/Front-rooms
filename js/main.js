@@ -4,6 +4,7 @@ import { Gfx } from './gfx/renderer.js';
 import { buildWorld } from './world/world.js';
 import { Player } from './game/player.js';
 import { Director } from './game/director.js';
+import { rollCredits } from './game/credits.js';
 import { UI, escapeHtml } from './game/ui.js';
 import { Sound as Audio } from './game/sound.js';
 import { blocked } from './game/watchers.js';
@@ -32,6 +33,7 @@ import { zoneOf as theatreZone } from './theatre/theatre.js';
 import { buildTerrorWorld } from './terror/world.js';
 import { zoneOf as terrorZone } from './terror/house.js';
 import { Avatars, COLORS } from './game/avatars.js';
+import { wear, hurt } from './gfx/you.js';
 import { Hand } from './gfx/hand.js';
 import { Gun } from './game/gun.js';
 import { Knife } from './game/knife.js';
@@ -43,11 +45,12 @@ import { Level8 } from './game/level8.js';
 import { Level9 } from './game/level9.js';
 import { Level10 } from './game/level10.js';
 import { DevPanel } from './dev.js';
-import { Codex } from './codex.js';
+import { Codex, NEXT } from './codex.js';
 import { met, spot, caught, inside } from './game/met.js';
 import { Gloom } from './game/gloom.js';
 import { Moved } from './game/moved.js';
 import { Extra } from './game/extra.js';
+import { There } from './game/there.js';
 import { WRITHE } from './gfx/flesh.js';
 import { TEASERS } from './teasers.js';
 import { Net } from './net.js';
@@ -74,7 +77,7 @@ const game = {
   get frozen() { return net.online ? !!(game.shared && game.shared.devFrozen) : game.cheat.frozen; },
   stage() { return stages[game.levelNo]; },
 };
-const dread = (game.dread = new Dread(game)), gloom = (game.gloom = new Gloom(game)), moved = (game.moved = new Moved(game)), extra = (game.extra = new Extra(game));
+const dread = (game.dread = new Dread(game)), gloom = (game.gloom = new Gloom(game)), moved = (game.moved = new Moved(game)), extra = (game.extra = new Extra(game)), there = (game.there = new There(game));
 const mic = (game.mic = new Mic()), LISTENS = () => [3, HOME, 10].includes(game.levelNo); let micTry = 0; // the microphone: off unless switched on, and only open in the levels that listen
 if (DEBUG) saves.key = 'fr_save_debug'; // test runs must never touch somebody's real save
 window.game = game;
@@ -93,7 +96,7 @@ const LEVELS = {
   7: { name: 'the cannery', word: 'seven', foot: 'headphones recommended · ten hearts, one knife, and do not count the coats', end: 'OFF THE HOOK', tease: 'three more doors. keep them both.', joined: 'clocked in at the cannery', exposure: 1.2, steps: 10, last: 'the day shift', cls: Level7, build: (prog) => buildCanneryWorld(gfx, game.W.M, prog) },
   8: { name: 'the night train', word: 'eight', foot: 'headphones recommended · when it goes dark, sit down', end: 'END OF THE LINE', tease: 'two more doors. he still has your ticket.', joined: 'is on the night train', exposure: 1.15, steps: 9, last: 'the passengers', cls: Level8, build: (prog) => buildTrainWorld(gfx, game.W.M, prog) },
   9: { name: 'the theatre', word: 'nine', foot: 'headphones recommended · dance while it plays, hide when it stops', end: 'CURTAIN CALL', tease: 'time to go home.', joined: 'has taken a seat at the theatre', exposure: 1.15, steps: 10, last: 'the company', cls: Level9, build: (prog) => buildTheatreWorld(gfx, game.W.M, prog) },
-  10: { name: 'terror · a rEv1sIT', word: 'ten', foot: 'headphones essential · nobody is in here with you', end: 'THE NON-SENSICAL', tease: 'something pushed you. it had hands.', joined: 'is on the couch. it is not the same couch', exposure: 1.1, steps: 5, last: 'nobody', cls: Level10, build: (prog) => buildTerrorWorld(gfx, game.W.M, prog) },
+  10: { name: 'terror · a rEv1sIT', word: 'ten', foot: 'headphones essential · something is watching you', end: 'THE VALLEY OF FEAR', tease: 'something pushed you. it had hands.', joined: 'is on the couch. it is not the same couch', exposure: 1.1, steps: 5, last: 'nobody', cls: Level10, build: (prog) => buildTerrorWorld(gfx, game.W.M, prog) },
 };
 // after Level 9 you wake up on the couch again. It uses the house from Level 1, so it is not a tenth level; it is the first one, later
 const LAST = 10, HOME = 9.5, been = localStorage.getItem('fr_home') === '1', ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, ...(been ? [HOME] : []), 10], tag = (no) => (no === HOME ? 'LEVEL 1 · AGAIN' : `LEVEL ${no}`);
@@ -116,7 +119,7 @@ let pick = +(params.get('level') || localStorage.getItem('fr_level') || 1) || 1;
   dev = new DevPanel({ game, gfx, ui, net, player, director, lock, start: startGame, relaunch(no) { sessionStorage.setItem('fr_devjump', no); location.reload(); } });
   level = new Level1(game);
   game.level = level;
-  avatars = new Avatars(gfx.scene, W.lights.remoteTorches);
+  avatars = new Avatars(gfx.scene, W.lights.remoteTorches, 1);
   hand = new Hand(); hand.attach(gfx.scene); game.gun = gun = new Gun(game, hand); gun.attach(gfx.scene, 1); game.knife = knife = new Knife(game, gun); knife.attach(gfx.scene, 1); hideHand(W);
   gfx.preRender = () => W.fx.renderReflection(gfx.renderer, gfx.camera, gfx.pixelRatio);
   player.onStep = (surface, run) => { audio.step(surface, V(player.pos.x, 0.05, player.pos.z), run); if (level.onStep) level.onStep(surface, run); };
@@ -160,7 +163,7 @@ async function enterLevel(no) {
     release(from); // before building, so two levels never sit in graphics memory at once
     const w = await D.build(prog);
     prog(D.last); await new Promise((r) => setTimeout(r, 0));
-    stages[no] = { W: w, level: new D.cls(game, w), avatars: new Avatars(w.scene, w.lights.remoteTorches), scene: w.scene, torch: w.lights.torchPower, exposure: D.exposure, colliders: w.ctx.colliders, probe: w.probe };
+    stages[no] = { W: w, level: new D.cls(game, w), avatars: new Avatars(w.scene, w.lights.remoteTorches, no), scene: w.scene, torch: w.lights.torchPower, exposure: D.exposure, colliders: w.ctx.colliders, probe: w.probe };
   } else release(from);
   applyStage(no);
   if (from > 1 && from !== no) delete stages[from]; // nobody walks backwards: let its canvases and geometry go too
@@ -185,7 +188,7 @@ function applyStage(no) {
   if (!gfx.cull.map.has(st.scene)) { const c = W.ctx; gfx.cull.attach(st.scene, c.hides || (c.walls && c.walls.length ? c.walls : c.occluders && c.occluders.length ? c.occluders.filter((k) => k.h > 1.9) : c.colliders.filter((k) => k.h))); }
   if (level.surface) player.surface = () => level.surface(); else if (no === 2) player.surface = () => 'wet'; else delete player.surface;
   player.groundAt = level.groundAt || null; if (avatars) avatars.groundAt = player.groundAt; player.gy = 0; $('noise').classList.add('off'); $('faces').classList.add('hidden'); $('stare').classList.remove('on', 'hot');
-  gfx.grade(no);
+  gfx.grade(no); wear(no);
   hand.attach(st.scene); gun.attach(st.scene, no); knife.attach(st.scene, no); hideHand(W);
   setQuality(gfx.q);
   document.querySelector('#objective .label').textContent = level.label;
@@ -199,7 +202,7 @@ async function warmUp() { // compile and draw once behind the loading screen
   if (gfx.q.lite) gfx.lite.sync(gfx.scene); else { if (!gfx.pmrem) gfx.pmrem = new THREE.PMREMGenerator(gfx.renderer); if (!gfx.blackEnv) gfx.blackEnv = gfx.pmrem.fromScene(new THREE.Scene()); if (!gfx.scene.environment) gfx.scene.environment = gfx.blackEnv.texture; }
   { const rt = gfx.renderer.getRenderTarget(); gfx.renderer.setRenderTarget(gfx.composer.renderTarget2); await gfx.renderer.compileAsync(gfx.scene, gfx.camera).catch(() => {}); gfx.renderer.setRenderTarget(rt); }
   $('load-text').textContent = 'LIGHTS…'; await new Promise((r) => setTimeout(r, 20)); probe(); if (game.levelNo === 2) probe(); gfx.camera.updateMatrixWorld();
-  gfx.render(0.016, 0);
+  there.warm(true); W.lights.markShadows(); gfx.render(0.016, 0); there.warm(false); W.lights.markShadows(); // (and him, so that he doesn't make the picture jump the first time)
   $('load-fill').style.width = '100%'; $('loading').classList.add('done');
   setTimeout(() => { $('loading').style.display = 'none'; }, 900);
 }
@@ -235,7 +238,14 @@ function ambienceFor(no) {
   if (audio.ctx) { audio.score(no); audio.block = no ? earBlock() : null; audio.where = no ? (e) => spaceAt(no, e) : null; if (no) audio.space(spaceAt(no, player.pos)); }
   if (no === 2) audio.lotAmbience(W.P.windowPos); else if (no === 3) audio.motelAmbience(W.P); else if (no === 4) audio.mallAmbience(W.P); else if (no === 5) audio.aquaAmbience(W.P); else if (no === 6) audio.pierAmbience(W.P); else if (no === 7) audio.canneryAmbience(W.P); else if (no === 8) audio.trainAmbience(W.P); else if (no === 9) audio.theatreAmbience(W.P); else if (no === 10) audio.terrorAmbience(W.P); else if (no === 1 || no === HOME) { audio.ambience(); audio.fire(V(-6.6, 0.4, 0)); audio.staticLoop(W.P.tv.pos); }
 }
+// the next game, from the index and after the credits. It brings its own world with it, so no level has to be loaded or put back
+async function valley() {
+  const film = gfx.film.uniforms, was = [film.fade.value, game.mode], esc = (e) => { if (e.code === 'Escape' && director.active) director.skip(); }; addEventListener('keydown', esc);
+  try { film.fade.value = 1; const { playValley } = await import('./valley/teaser.js'); game.mode = 'teaser'; player.enabled = false; player.torch.on = false; ui.hud(false); ui.fade(0, 200); ui.vhsText('TEASER ▶ SPACE TO SKIP'); await playValley(game, director); } catch (e) { console.error(e); }
+  removeEventListener('keydown', esc); director.handback = 0; director.lamp = 0; director.dof(null); film.glitch.value = 0; film.neg.value = 0; ui.titlecard(null); ui.hud(false); ui.vhsText('PLAY ▶'); player.enabled = false; [film.fade.value, game.mode] = was;
+}
 async function playTeaser(no) {
+  if (no === NEXT.no) { if (net.online || game.mode !== 'index') return; audio.init(); codex.hide(true); await valley(); ui.vhs('dim'); game.mode = 'menu'; await openIndex('levels', no); return; }
   if (net.online || game.mode !== 'index') return; audio.init(); codex.hide(true); const film = gfx.film.uniforms, esc = (e) => { if (e.code === 'Escape' && director.active) director.skip(); }; addEventListener('keydown', esc);
   try {
     await enterLevel(no); ambienceFor(no); level.running = false; if (no > 1) { level.notes2.clear(); level.setup(333); if (level.startPose) level.startPose(); film.fade.value = 1; await warmUp(); } game.mode = 'teaser'; player.torch.on = false; ui.fade(0, 200); ui.vhsText('TEASER ▶ SPACE TO SKIP');
@@ -308,7 +318,10 @@ function setupMenu() {
   $('btn-leave').onclick = async () => { await net.leave(); location.href = location.pathname; };
   $('btn-resume').onclick = () => { $('pause').classList.add('hidden'); lock(); };
   $('btn-dev').onclick = () => dev.show();
+  $('btn-credits').onclick = () => { $('btn-credits').blur(); audio.init(); rollCredits({ audio }); };
   $('btn-quit').onclick = async () => { saveNow(); if (net.online) await net.leave(); location.href = location.pathname; };
+  // the downloaded app (app/) has no browser around it, so it brings its own way out
+  if (window.theApp) { const A = window.theApp, all = (q) => document.querySelectorAll(q), say = (on) => all('.app-full').forEach((b) => { b.textContent = on ? 'WINDOW' : 'FULL SCREEN'; }); all('.app-bar').forEach((b) => b.classList.remove('hidden')); all('.app-full').forEach((b) => { b.onclick = () => { b.blur(); A.full(); }; }); all('.app-exit').forEach((b) => { b.onclick = async () => { saveNow(); if (net.online) await net.leave(); A.quit(); }; }); A.isFull().then(say); A.onFull(say); }
   $('btn-again').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-next').onclick = () => {
     if (game.levelNo === 9 && !net.online) { startGame(Math.floor(Math.random() * 1e9), true, HOME); return; } // home is somewhere you go on your own; together, you go straight on
@@ -321,7 +334,7 @@ function setupMenu() {
     loadBoard();
     const auto = params.get('room');
     if (auto) { $('code').value = auto.toUpperCase(); }
-  }).catch((e) => { console.warn(e); $('net-status').textContent = 'offline — solo only'; });
+  }).catch((e) => { console.warn(e); $('net-status').textContent = 'offline — solo only'; $('board').innerHTML = '<li><span>you are offline</span></li>'; });
 }
 
 async function loadBoard() {
@@ -355,7 +368,7 @@ function openLobby(code, isHost, meta) {
   $('menu').classList.add('hidden');
   $('lobby').classList.remove('hidden');
   $('lobby-code').textContent = code;
-  $('lobby-link').textContent = `${location.origin}${location.pathname}?room=${code}`;
+  $('lobby-link').textContent = window.theApp ? 'your friends type this code under CO-OP' : `${location.origin}${location.pathname}?room=${code}`;
   $('btn-start').classList.toggle('hidden', !isHost);
   $('lobby-note').textContent = isHost ? 'Start when everyone is in. Late joiners can still drop in.' : 'Waiting for the host to start…';
   let started = false;
@@ -425,7 +438,7 @@ async function begin(seed, intro, no, resume) {
     level.music.wheels.forEach((w) => { w.userData.target = w.rotation.x = Math.PI / 10; });
   }
   if (net.online) net.sendPlayer({ lvl: no });
-  moved.drop(); extra.begin(no, level); dread.begin(no, level, { ...W, scene: gfx.scene });
+  moved.drop(); extra.begin(no, level); dread.begin(no, level, { ...W, scene: gfx.scene }); there.begin(no, level);
   if (fresh) await warmUp(); else { W.lights.update(0.016, 0, gfx.camera); W.lights.markShadows(); probe(); } // (the reflections made for the menu are of the house before the level was set out)
   micTry = 0; if (mic.want && LISTENS()) mic.start(audio.ctx); else mic.close();
   game.mode = 'play';
@@ -449,7 +462,15 @@ function lock() {
 // Pointer lock can be refused (embedded browser panes, iframes, Chrome's cooldown right after ESC).
 // Then the mouse is free: hold the left button and drag to look, a quick click interacts, arrows turn.
 const keysText = () => `${game.freeLook ? 'DRAG mouse' : 'MOUSE'} or \u2190 \u2192 look \u00b7 WASD move \u00b7 SHIFT run \u00b7 C crouch \u00b7 ${game.freeLook && !(gun && gun.drawn) ? 'CLICK or ' : ''}E interact \u00b7 F torch \u00b7 ${game.levelNo === 2 && !(gun && gun.drawn) ? 'R key fob \u00b7 ' : ''}${gun && gun.have ? (gun.drawn ? 'CLICK shoot \u00b7 RIGHT CLICK aim \u00b7 R reload \u00b7 G put away \u00b7 ' : 'G gun \u00b7 ') : ''}${knife && knife.have && game.levelNo >= 6 ? (knife.wanted ? 'CLICK or V slash \u00b7 ' : 'V knife \u00b7 ') : ''}H hint \u00b7 N notes \u00b7 T chat \u00b7 ESC pause`;
+let again = 0, tries = 0;
 function lockFailed() {
+  if (window.theApp) { // in the app it is never blocked, only early (ESC and straight back) or the window is behind another one: try again, then ask for a click
+    if (again || document.pointerLockElement) return;
+    again = setTimeout(() => {
+      again = 0; if (document.pointerLockElement || !['play', 'load'].includes(game.mode) || game.chatOpen || dev.open || !$('pause').classList.contains('hidden')) { tries = 0; return; }
+      if (game.mode === 'load' || (document.hasFocus() && ++tries < 9)) lock(); else { tries = 0; $('gate').classList.remove('hidden'); }
+    }, 220); return;
+  }
   $('gate').classList.add('hidden');
   if (game.freeLook) return;
   game.freeLook = true; game.tellFreeLook = true;
@@ -462,7 +483,7 @@ document.addEventListener('pointerlockerror', lockFailed);
 // ------------------------------------------------------------------ input
 document.addEventListener('pointerlockchange', () => {
   const locked = !!document.pointerLockElement;
-  if (locked) { $('gate').classList.add('hidden'); $('pause').classList.add('hidden'); return; }
+  if (locked) { tries = 0; $('gate').classList.add('hidden'); $('pause').classList.add('hidden'); if (game.freeLook) { game.freeLook = false; document.body.classList.remove('freelook'); $('keys').textContent = keysText(); } return; }
   if (game.mode !== 'play' || game.chatOpen || dev.open) return;
   if (level.focus) { level.leaveFocus(); $('gate').classList.remove('hidden'); return; }
   if (director.active) { $('gate').classList.remove('hidden'); return; }
@@ -541,6 +562,7 @@ async function ending(local) {
   game.mode = 'end';
   document.exitPointerLock && document.exitPointerLock();
   const names = net.online ? Object.values(game.players).map((p) => p.name).join(', ') : game.name;
+  if (no === LAST) { ui.hud(false); await rollCredits({ names, audio }); await valley(); }
   $('end-title').textContent = LEVELS[no].end;
   $('end-sub').textContent = no === HOME ? 'level 1 complete, again' : `level ${no} complete`; if (no === 9 && !DEBUG) try { localStorage.setItem('fr_home', '1'); } catch { /* a private window */ }
   $('end-tease').textContent = LEVELS[no].tease;
@@ -668,7 +690,7 @@ function frame(dt) {
   if (director.lamp) { tl.intensity = director.lamp / gloom.now; tl.position.copy(director.pos); tl.position.y -= 0.22; tl.position.x += 0.16; tl.target.position.copy(director.look); } // a light on the camera, for the teasers
   if (director.active && director.glow && level && level.inspectLight) { const q = director.glow, l = level.inspectLight; l.position.copy(q.p); l.color.setHex(q.c); l.intensity = q.i / gloom.now; game._lit = true; } else if (game._lit) { game._lit = false; if (level && level.inspectLight) { level.inspectLight.color.setHex(0xfff2e0); level.inspectLight.intensity = 0; } } // and one on whatever has got you
   { const gk = `${gun.have}${gun.drawn}${knife.wanted}`; if (gk !== game._gk) { game._gk = gk; $('keys').textContent = keysText(); } }
-  gun.update(dt, gfx.camera, player); knife.update(dt, gfx.camera, player); hand.update(dt, gfx.camera, player, torchOn, game.mode === 'play' && level.hasTorch && T.on && player.enabled && !director.active && !level.focus && !level.inspecting && !director.handback);
+  if (level.HP && level.hp !== undefined) hurt(1 - Math.max(0, level.hp) / level.HP); gun.update(dt, gfx.camera, player); knife.update(dt, gfx.camera, player); hand.update(dt, gfx.camera, player, torchOn, game.mode === 'play' && level.hasTorch && T.on && player.enabled && !director.active && !level.focus && !level.inspecting && !director.handback);
   gfx.film.uniforms.wet.value += ((level.wetLens || 0) - gfx.film.uniforms.wet.value) * Math.min(1, dt * 1.5);
   W.lights.update(dt, t, gfx.camera);
   W.fx.update(dt, t, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir }); if (W.fx.sparks) { if (!W.fx._sk) { W.fx._sk = true; if (W.fx.sparkPts) W.fx.sparkPts.material.size *= 0.5; } streaks.draw(stages[game.levelNo].scene, W.fx.sparks, gfx.camera); } gfx.air.update(dt, t, game.alt || W.lights, gfx.camera, { on: torchOn, pos: T.pos, dir: T.dir }); if (gfx.air.on && W.fx.beam) W.fx.beam.visible = false;
@@ -679,7 +701,7 @@ function frame(dt) {
     if (on && !cut && !level.dying) spot(dt, game.levelNo, level, player.pos, gfx.camera, audio.block); if (level.dying && !game._died) caught(game.levelNo, level, player.pos); game._died = !!level.dying;
     gfx.film.uniforms.beat.value = heart.throb; player.scare = cut ? 0 : heart.fear; if (audio.ok && audio.numb) { audio.numb(cut || !on ? 0 : Math.max(0, heart.fear - 0.55) / 0.45); audio.calm = on && !cut && heart.fear < 0.3 && audio.danger < 0.45; if ((game._pr = (game._pr || 0) - dt) <= 0) { game._pr = 0.12; const q = on && !cut && !level.dying && heart.fear > 0.05 && heart.at && heart.near < 9 ? heart.at : null; audio.presence(q, q ? (1 - heart.near / 9) ** 1.3 : 0); } } const b = Math.round(heart.throb * 20); if (b !== game._hb) { game._hb = b; $('objective').style.setProperty('--beat', (b / 20).toFixed(2)); }
   }
-  const free = game.mode === 'play' && level.running && !director.active && !level.dying && !level.inspecting && !game.frozen, calm = audio.danger < 0.35 && heart.fear < 0.25; if (mic.open) hearPlayer(dt, free); moved.update(dt); dread.update(dt, free, calm); extra.update(dt, free, calm);
+  const free = game.mode === 'play' && level.running && !director.active && !level.dying && !level.inspecting && !game.frozen, calm = audio.danger < 0.35 && heart.fear < 0.25; if (mic.open) hearPlayer(dt, free); moved.update(dt); dread.update(dt, free, calm); extra.update(dt, free, calm); there.update(dt, free, calm);
   if (audio.ok) audio.listener(gfx.camera, new THREE.Vector3(0, 0, -1).applyQuaternion(gfx.camera.quaternion));
   for (const l of [W.lights.key, W.lights.torch]) if (l && l.castShadow) l.shadow.autoUpdate = l.intensity > 0; // a lamp that is off needs no shadow map
   gfx.render(dt, t);

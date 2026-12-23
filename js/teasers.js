@@ -24,7 +24,7 @@ const tick = (d, gain = 0.8, rate = 0.55) => d.audio.hit('tick', { gain, rate })
 // the name, dropped from a height
 const card = async (d, L, big, small, last = null) => {
   on(d); const A = d.audio; dark(d, L); d.ui.subtitle(null); A.tension(0.2); await d.wait(0.6); on(d); A.hit('slam', { gain: 1.5, rate: 0.42, rev: 0.9 }); A.stinger(0.42); d.ui.titlecard(big, small, true); await d.wait(3.1); d.ui.titlecard(null); tick(d, 0.5); A.tension(0);
-  if (last) { await hush(d, L, 1.5, 0.02); await last(); dark(d, L); await d.wait(1.0); }
+  if (last) { await hush(d, L, 0.8, 0.02); await last(); dark(d, L); await d.wait(0.5); }
 };
 // all of it at once, right in your face. at(k, S) puts whoever it is in front of the camera
 const bang = async (d, L, who, t, at, o = {}) => { on(d); const S = new Scare(L, d); d.fov = o.fov || 82; at(0, S); d.lamp = o.lamp || 0; S.bang(who, { hold: t, ...o }); await d.task(t, (k) => { at(k, S); S.mark(d.look, o.glow ?? 0.8); }, 'linear'); S.cut(); d.lamp = 0; };
@@ -33,6 +33,8 @@ const place = Scare.prototype.face.bind({ h: V() });
 const close = (cam, { root, pos = null, part, dist, who, off = null, dy = 0, i = 2, c = 0xffe9d0, x = 0.17, y = 0.15, ...o }) => { const eye = V(...cam), H = V(eye.x, eye.y, eye.z - dist), dir = V(0, 0, -1); return { p: [eye], l: [H], light: { p: [eye.x + x, eye.y + y, eye.z + 0.08], t: [H.x, H.y, H.z], i, a: 1.0, c }, ...o, go: () => { who(); H.copy(place(pos || root.position, root, part, eye, dir, dist, 0, off)); eye.y = H.y + dy; } }; };
 // whatever happens, it is put back afterwards
 const film = (run, tidy = null) => async (d, L) => { const A = d.audio, f = F(d); A.tension(0.16); try { await run(d, L, A); on(d); } catch (e) { if (e !== SKIP) throw e; A.duckAll(0, 0.04); setTimeout(() => A.duckAll(1, 0.4), 1100); } finally { dark(d, L); d.hand = 0; f.jolt.value = f.neg.value = f.glitch.value = 0; A.tension(0); if (tidy) tidy(d, L, A); } };
+
+export const kit = { SKIP, on, kick, shot, cuts, dark, hush, tick, card, film }; // for the one that isn't about a level (valley/teaser.js)
 
 export const TEASERS = {
   1: film(async (d, L, A) => {
@@ -224,7 +226,7 @@ export const TEASERS = {
     await shot(d, L, { p: [[-2.65, 0.72, 1.42], [-2.6, 0.95, 1.3]], l: [[-2.0, 2.9, 0.2], [-1.9, 1.5, -2.4]], t: 3.6, fov: 62, say: 'You have been here before.', sound: (a) => a.hit('creak', { gain: 0.5, rate: 0.5 }) });
     await shot(d, L, { p: [[5, 1.6, 2.4], [5, 1.6, 0.6]], l: [[5, 1.4, -14], [5, 1.5, -30]], t: 3.8, fov: 58, to: 24, say: 'It didn\'t use to go on this far.' });
     // three more of the same room
-    await shot(d, L, { p: [[1.6, 1.3, -21.4], [1.0, 1.3, -21.9]], l: [[-2.6, 1.7, -25.2]], t: 2.2, fov: 70, black: 0.12, light: { p: [1.9, 0.5, -21.0], t: [-2, 2.2, -25], i: 3.2, a: 1.1, c: 0xffd2a0 }, sound: (a) => a.hit('fardrag', { gain: 0.9 }) }); { const r = ROOMS.low; await shot(d, L, { p: [[r.x1 - 0.8, 0.72, r.z1 - 1.0], [r.x1 - 1.3, 0.72, r.z1 - 1.3]], l: [[r.x0 + 1.5, 0.6, r.z0 + 1.0]], t: 2.2, fov: 70, black: 0.12, light: { p: [r.x1 - 0.5, 0.9, r.z1 - 0.6], t: [r.x0 + 2, 0.3, r.z0 + 1.5], i: 4, a: 1.1, c: 0xffd2a0 } }); } { const r = ROOMS.giant; X.tvHold = false; await shot(d, L, { p: [[r.x0 + 1.4, 1.6, -8.4], [r.x0 + 2.0, 1.6, -9.0]], l: [[r.x0 + 16, 4.0, -20], [r.x0 + 17, 5.4, -20]], t: 2.6, fov: 64, black: 0.12, say: 'Nobody is in here with you.' }); X.tvHold = true; }
+    await shot(d, L, { p: [[1.6, 1.3, -21.4], [1.0, 1.3, -21.9]], l: [[-2.6, 1.7, -25.2]], t: 2.2, fov: 70, black: 0.12, light: { p: [1.9, 0.5, -21.0], t: [-2, 2.2, -25], i: 3.2, a: 1.1, c: 0xffd2a0 }, sound: (a) => a.hit('fardrag', { gain: 0.9 }) }); { const r = ROOMS.low; await shot(d, L, { p: [[r.x1 - 0.8, 0.72, r.z1 - 1.0], [r.x1 - 1.3, 0.72, r.z1 - 1.3]], l: [[r.x0 + 1.5, 0.6, r.z0 + 1.0]], t: 2.2, fov: 70, black: 0.12, light: { p: [r.x1 - 0.5, 0.9, r.z1 - 0.6], t: [r.x0 + 2, 0.3, r.z0 + 1.5], i: 4, a: 1.1, c: 0xffd2a0 } }); } { const r = ROOMS.giant; X.tvHold = false; await shot(d, L, { p: [[r.x0 + 1.4, 1.6, -8.4], [r.x0 + 2.0, 1.6, -9.0]], l: [[r.x0 + 16, 4.0, -20], [r.x0 + 17, 5.4, -20]], t: 2.6, fov: 64, black: 0.12, say: 'Something is watching you.' }); X.tvHold = true; }
     // it comes out of the wall
     { const s = ai.spots.filter((q) => q.k === 'hall' && q.n.x > 0.5 && q.z < -8 && q.z > -24).sort((a, b) => Math.abs(a.z + 19) - Math.abs(b.z + 19))[0], q = s.q, n = s.n, W = { q, n, h: s.h, k: 0 }; ai.breach(s); let torn = false; const lit = { p: [q.x + 2.2, 0.4, q.z + 1.5], t: [q.x + 0.3, s.h, q.z], i: 3.4, a: 0.7, c: 0xffc48c };
       await shot(d, L, { p: [[q.x + 3.1, 1.5, q.z + 2.3], [q.x + 2.7, 1.45, q.z + 1.9]], l: [[q.x + 0.2, s.h, q.z], [q.x + 0.8, s.h - 0.1, q.z]], t: 5.6, fov: 50, black: 0.35, light: lit, sound: (a) => a.hit('paperstretch', { gain: 1.4 }), go: () => d.task(5.4, (k) => { W.k = k < 0.34 ? 0.2 * ss(k / 0.34) : 0.2 + 0.72 * ((k - 0.34) / 0.66); pose(ai, { x: s.x, z: s.z, rot: Math.atan2(n.x, n.z), crawl: 1, dt: 1e-4, o: { pull: W, look: d.pos, maw: W.k > 0.3 ? 0.6 : 0 } }); ai.cur.push(W.k < 0.6 ? ai.m.lumps() : [], W.k); if (W.k > 0.21 && !torn) { torn = true; A.hit('rip', { gain: 1.6 }); L.fx.crumble(V(q.x + 0.2, s.h, q.z), n, 1.6); A.wail('nobody', 'scr_nobody', null, { gain: 1.5 }); d.shake(1.4); } }, 'linear') }); ai.show(false); ai.cur.close(); }

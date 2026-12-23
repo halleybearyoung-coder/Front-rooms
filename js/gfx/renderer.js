@@ -10,7 +10,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { FilmShader } from './shaders.js';
+import { FilmShader, ageFor } from './shaders.js';
 import { setAnisotropy, setTextureScale } from './textures.js';
 import { LiteSwap } from './lite.js';
 import { guessQuality } from '../safety.js';
@@ -21,9 +21,9 @@ export const QUALITY = {
   // Chromebook mode: half resolution, no post-processing, no PBR, one static shadow map
   xlow: { ratio: 0.55, ao: false, shadowRes: 512, bloom: false, shafts: false, mirror: 64, reflect: 0, rain: 260, lite: true, label: 'XLOW' },
   low: { ratio: 0.75, msaa: 0, ao: false, shadowRes: 512, bloom: true, shafts: false, mirror: 256, reflect: 0, rain: 900, label: 'LOW' },
-  medium: { ratio: 1.0, msaa: 2, ao: false, shadowRes: 1024, bloom: true, shafts: true, mirror: 384, reflect: 0.35, rain: 1800, air: 14, label: 'MEDIUM' },
-  high: { ratio: 1.25, msaa: 4, ao: true, shadowRes: 2048, bloom: true, shafts: true, mirror: 512, reflect: 0.42, rain: 3000, air: 20, label: 'HIGH' },
-  ultra: { ratio: 2.0, msaa: 4, ao: true, shadowRes: 4096, bloom: true, shafts: true, mirror: 768, reflect: 0.75, rain: 4500, air: 28, label: 'ULTRA' },
+  medium: { ratio: 1.0, msaa: 2, ao: false, shadowRes: 1024, bloom: true, shafts: true, mirror: 384, reflect: 0.35, rain: 1800, air: 14, bounce: 12, label: 'MEDIUM' },
+  high: { ratio: 1.25, msaa: 4, ao: true, shadowRes: 2048, bloom: true, shafts: true, mirror: 512, reflect: 0.42, rain: 3000, air: 20, bounce: 16, label: 'HIGH' },
+  ultra: { ratio: 2.0, msaa: 4, ao: true, shadowRes: 4096, bloom: true, shafts: true, mirror: 768, reflect: 0.75, rain: 4500, air: 28, bounce: 22, label: 'ULTRA' },
 };
 
 function lensDirt() {
@@ -97,7 +97,7 @@ export class Gfx {
     // a lamp a few centimetres from its own glass can reach values in the hundreds; without a ceiling that floods the frame
     const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min(texture2D( tDiffuse, vUv ), vec4(7.0));'); hp.needsUpdate = true;
     // a lens that has been in a pocket: smudges and dust that only show where something bright is shining on them
-    { const cm = this.bloom.compositeMaterial; cm.uniforms.tDirt = { value: lensDirt() }; cm.fragmentShader = `uniform sampler2D tDirt;\n${cm.fragmentShader}`.replace(/\}\s*$/, 'vec3 wide = lerpBloomFactor(bloomFactors[3])*texture2D(blurTexture4, vUv).rgb + lerpBloomFactor(bloomFactors[4])*texture2D(blurTexture5, vUv).rgb; gl_FragColor.rgb += wide*texture2D(tDirt, vUv).r*1.5; }'); cm.needsUpdate = true; }
+    { const cm = this.bloom.compositeMaterial; cm.uniforms.tDirt = { value: lensDirt() }; this.streak = cm.uniforms.streak = { value: 0.085 }; cm.fragmentShader = `uniform sampler2D tDirt; uniform float streak;\n${cm.fragmentShader}`.replace(/\}\s*$/, 'vec3 wide = lerpBloomFactor(bloomFactors[3])*texture2D(blurTexture4, vUv).rgb + lerpBloomFactor(bloomFactors[4])*texture2D(blurTexture5, vUv).rgb; gl_FragColor.rgb += wide*texture2D(tDirt, vUv).r*1.5; vec3 stk = vec3(0.0); for (int i = -9; i < 10; i++) { float o = float(i); stk += max(texture2D(blurTexture3, vUv + vec2(o*0.021, 0.0)).rgb - 0.035, vec3(0.0))*exp(-abs(o)*0.30); } float sl = dot(stk, vec3(0.3, 0.5, 0.2)); gl_FragColor.rgb += mix(stk, vec3(0.42, 0.70, 1.25)*sl, 0.62)*streak; }'); cm.needsUpdate = true; }
     c.addPass(this.bloom);
 
     c.addPass(new OutputPass());
@@ -206,7 +206,7 @@ export class Gfx {
 
   // for scenes whose backdrop the corner-shading pass can't see
   ao() { if (this.gtao) this.gtao.enabled = this.q.ao && !this.scene.userData.noAO; }
-  grade(no) { const g = GRADES[no] || GRADES[1], u = this.film.uniforms; u.tintLo.value.set(...g.lo); u.tintHi.value.set(...g.hi); u.sat.value = g.sat; u.contrast.value = g.con; }
+  grade(no) { ageFor(no); const g = GRADES[no] || GRADES[1], u = this.film.uniforms; u.tintLo.value.set(...g.lo); u.tintHi.value.set(...g.hi); u.sat.value = g.sat; u.contrast.value = g.con; }
   // how far the picture slid since the last frame, for motion blur (a cut is not a pan)
   panVelocity() {
     const c = this.camera, p = this._pf || (this._pf = new THREE.Vector3()), v = this.film.uniforms.vel.value, n = this._nf || (this._nf = new THREE.Vector3()); n.copy(p).project(c); const back = this._pw && n.z < 1 && Math.abs(n.x) < 0.5 && Math.abs(n.y) < 0.5;

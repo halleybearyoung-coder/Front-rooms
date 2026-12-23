@@ -55,6 +55,6 @@ export class LotLighting {
     }
     const nk = this.neonLevel * (Math.sin(t * 2.3) > 0.96 || Math.sin(t * 41) > 0.985 ? 0.25 : 1); this.neon.intensity = 26 * nk; this.neonNow = nk;
     this.window.intensity = 26 * (Math.sin(t * 0.7) > 0.995 ? 0.35 : 1) * (this.windowLevel ?? 1);
-    this.booth.intensity = (this.boothLevel ?? 0) * 7 * (Math.sin(t * 37) > 0.97 ? 0.4 : 1);
+    this.booth.intensity = (this.boothLevel ?? 0) * 7 * (Math.sin(t * 37) > 0.97 ? 0.4 : 1); this.P.booth.cam.color.setRGB(0.04, 0.05, 0.04).multiplyScalar(1 + (this.boothLevel ?? 0) * (Math.sin(t * 71) * Math.sin(t * 13) > 0.8 ? 11 : 17));
   }
 }

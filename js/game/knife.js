@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { front } from '../gfx/hand.js';
 import { noMicro } from '../gfx/shading.js';
+import { tremble } from '../gfx/you.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), KEY = () => (/[?&]debug/.test(location.search) ? 'fr_knife_debug' : 'fr_knife');
 // blade towards -z, edge down; the middle of the handle is at the origin
@@ -37,7 +38,7 @@ export class Knife {
     // draw back, across, and home again: forehand right to left, then backhand left to right
     const T = this.t, s = this.side, home = clamp((T - 0.25) / 0.2), hm = home * home * (3 - 2 * home), w = clamp(T / 0.07), k = clamp((T - 0.06) / 0.14), sw = k * k * (3 - 2 * k), v = Math.hypot(player.vel.x, player.vel.z), bob = Math.min(1, v / 3), tt = performance.now() / 1000; this.bp = (this.bp || 0) + dt * v * 2.6; const hide = (1 - this.show) * 0.34, mix = (a, b, q) => a + (b - a) * q, act = T < 0.5 ? 1 - hm : 0;
     const rest = [0.2, -0.19, -0.4, -0.12, 0.22, -0.12], A0 = s > 0 ? [0.23, -0.09, -0.36, 0.3, -0.3, -0.55] : [-0.1, -0.13, -0.4, 0.12, 0.95, -0.1], A1 = s > 0 ? [-0.1, -0.2, -0.46, -0.2, 0.95, -0.05] : [0.19, -0.18, -0.44, -0.2, -0.25, -0.6], P = rest.map((r, i) => mix(r, mix(mix(r, A0[i], w), A1[i], sw), act)), arc = act * Math.sin(sw * PI), pump = player.runK * (1 - act), arm = Math.sin(player.bob) * pump, tp = Math.sin(PI * player.tap) * (1 - act);
-    this.root.position.set(P[0] + 0.006 * Math.sin(this.bp) * bob, P[1] - hide + 0.008 * Math.abs(Math.sin(this.bp)) * bob + 0.003 * Math.sin(tt * 1.5) + 0.02 * arm - 0.06 * tp, P[2] - 0.12 * arc - 0.055 * arm).applyQuaternion(cam.quaternion).add(cam.position); this.e.set(P[3] + 0.2 * arm - 0.35 * tp, P[4] + 0.12 * pump, P[5] - 0.1 * pump, 'YXZ'); this.root.quaternion.copy(cam.quaternion).multiply(this.q.setFromEuler(this.e));
+    this.root.position.set(P[0] + 0.006 * Math.sin(this.bp) * bob, P[1] - hide + 0.008 * Math.abs(Math.sin(this.bp)) * bob + 0.003 * Math.sin(tt * 1.5) + 0.02 * arm - 0.06 * tp, P[2] - 0.12 * arc - 0.055 * arm).applyQuaternion(cam.quaternion).add(cam.position); this.e.set(P[3] + 0.2 * arm - 0.35 * tp, P[4] + 0.12 * pump, P[5] - 0.1 * pump, 'YXZ'); { const q = tremble(tt, this.tr = this.tr || [0, 0, 0]); this.e.x += q[0]; this.e.y += q[1]; this.e.z += q[2]; } this.root.quaternion.copy(cam.quaternion).multiply(this.q.setFromEuler(this.e));
     const S = this.smear, on2 = T > 0.07 && T < 0.27; S.visible = on2; if (on2) { S.position.copy(cam.position); S.quaternion.copy(cam.quaternion); S.scale.x = s; const u = S.material.uniforms; u.k.value = clamp((T - 0.07) / 0.12); u.a.value = 0.42 * (1 - clamp((T - 0.15) / 0.12)); }
   }
 }

@@ -65,4 +65,5 @@ export const GRADES = {
   9: { lo: [0.006, -0.001, 0.010], hi: [1.06, 0.98, 0.86], sat: 0.88, con: 0.3 },   // gold leaf and dried red
   9.5: { lo: [0.004, 0.0, 0.004], hi: [1.08, 0.95, 0.74], sat: 0.8, con: 0.34 },    // the same house, under a forty-watt bulb
   10: { lo: [0.002, 0.001, 0.006], hi: [1.06, 0.97, 0.78], sat: 0.7, con: 0.38 },      // the same yellow, gone bad
+  11: { lo: [-0.004, 0.001, 0.012], hi: [1.04, 1.0, 0.94], sat: 0.86, con: 0.3 },      // moonlight on a wet road, one window lit
 };

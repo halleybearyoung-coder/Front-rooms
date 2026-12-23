@@ -2,7 +2,7 @@
 import { V, boxMesh, faceGeo } from './builder.js';
 
 export function makeShell({ b, colliders, walls }, { trim, TH = 0.16 } = {}) {
-  const solid = (x0, x1, z0, z1, h = 1.2) => { const c = { x0, x1, z0, z1 }; colliders.push(c); if (h > 1.6) walls.push({ ...c, h, ref: c }); return c; };
+  const solid = (x0, x1, z0, z1, h = 1.2, clear = false) => { const c = { x0, x1, z0, z1 }; colliders.push(c); if (h > 1.6) walls.push({ ...c, h, ref: c, clear }); return c; }; // clear: you can see past it, or through it
   // ax 'x': runs along x at z = at. neg/pos: material seen from the lower/higher side. open: [{a, b, bottom, top, casing}]
   const wall = (ax, at, from, to, { h = 2.7, y = 0, neg, pos, open = [], base = true, tr = trim, bm = tr, block = true } = {}) => {
     const x = ax === 'x', face = (a, c, y0, y1, side, m) => { if (!m || c - a < 0.005 || y1 - y0 < 0.005) return; const p = at + (side * TH) / 2, s = m.userData.uv || 1; b.addGeo(x ? (side > 0 ? faceGeo(V(a, y0, p), V(1, 0, 0), V(0, 1, 0), c - a, y1 - y0, s) : faceGeo(V(c, y0, p), V(-1, 0, 0), V(0, 1, 0), c - a, y1 - y0, s)) : side > 0 ? faceGeo(V(p, y0, c), V(0, 0, -1), V(0, 1, 0), c - a, y1 - y0, s) : faceGeo(V(p, y0, a), V(0, 0, 1), V(0, 1, 0), c - a, y1 - y0, s), m); };

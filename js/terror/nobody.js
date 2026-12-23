@@ -68,6 +68,7 @@ const M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4(), A = V(), B = V(), C = 
 const REST = {}; for (const [k, a, b, f] of [['ua', 'SH', 'EL', 1], ['fa', 'EL', 'WR', 1], ['th', 'HP', 'KN', -1], ['sn', 'KN', 'AN', -1]]) for (const s of [-1, 1]) { const d = V(...flip(J[b], s)).sub(V(...flip(J[a], s))), l = d.length(); d.normalize(); const q = V(0, 0, f); q.addScaledVector(d, -q.dot(d)).normalize(); REST[k + s] = { l, m: new THREE.Matrix4().makeBasis(V().crossVectors(d, q), d, q).transpose() }; }
 const OFF = SPINE.slice(1).map((k, i) => V(...J[k]).sub(V(...J[SPINE[i]])));
 
+// Its name in the game is Terror. In the code it is still called what it was called while it was being made.
 export class Nobody {
   constructor(lite = false, face = FACE) {
     const G = geometry(lite); this.lite = lite; this.root = new THREE.Group(); this.root.scale.setScalar(SC); this.U = { clip: { value: new THREE.Vector4(0, 0, 0, -1) }, rim: { value: 0.012 } };

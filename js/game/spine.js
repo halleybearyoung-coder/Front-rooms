@@ -1,7 +1,7 @@
 // Once it has hold of you. It bends you the wrong way, you hear yourself go, and then you are looking at it from the floor with your own
 // arm in front of your face, and none of it will do as it's told. The picture stops before it has finished with you.
 import * as THREE from 'three';
-import { skin, paint, surf, glue, meat, smin, cap, ell, vn, CLOTH } from '../gfx/rig.js';
+import { youMats, handGeo, sleeveGeo, armPath, POSE } from '../gfx/you.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, ss = (k) => { k = clamp(k); return k * k * (3 - 2 * k); };
 const UP = V(0, 1, 0), AX = V(0, 0, 1), M = new THREE.Matrix4(), E = new THREE.Euler(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), va = V(), vb = V();
@@ -11,13 +11,8 @@ const aimQ = (out, p, t, roll) => out.setFromRotationMatrix(M.lookAt(p, t, UP)).
 let limb = null;
 export function arm() {
   if (limb) return limb;
-  const F = [[-0.031, 0.066, -0.05], [-0.0105, 0.075, -0.012], [0.0105, 0.07, 0.02], [0.03, 0.055, 0.07]].map(([x, L, s], i) => { const b = [x, 0.002, -0.088 + 0.004 * Math.abs(i - 1)], m = [x + s * L * 0.5, -0.005 - 0.002 * i, b[2] - L * 0.54], t = [m[0] + s * L * 0.3, m[1] - 0.02 - 0.003 * i, m[2] - L * 0.4]; return [b, m, t]; });
-  const f = (x, y, z) => { let d = ell(x, y, z, [0, 0, -0.048], [0.042, 0.0155, 0.054]); d = smin(d, cap(x, y * 1.22, z, [0, 0, 0.05], [0, 0, -0.012], 0.025, 0.024), 0.018); for (const [b, m, t] of F) { d = smin(d, cap(x, y, z, [b[0] * 0.6, 0.001, -0.02], b, 0.009, 0.0098), 0.008); d = smin(d, Math.min(cap(x, y, z, b, m, 0.0092, 0.0082), cap(x, y, z, m, t, 0.0082, 0.0066)), 0.0045); } return smin(d, smin(cap(x, y, z, [-0.026, -0.003, -0.022], [-0.057, -0.011, -0.058], 0.0135, 0.0102), cap(x, y, z, [-0.057, -0.011, -0.058], [-0.067, -0.017, -0.09], 0.0102, 0.0078), 0.004), 0.011); };
-  const tips = [...F.map((q) => q[2]), [-0.067, -0.017, -0.09]], gore = (x, y, z) => ss((vn(x * 42 + 4, y * 42, z * 42 + 9) - 0.56) * 9), hand = skin(f, [-0.086, -0.052, -0.215], [0.06, 0.04, 0.052], 0.0033);
-  paint(hand, (x, y, z) => { const n = vn(x * 60, y * 60, z * 60), g = gore(x, y, z), t = Math.min(...tips.map((q) => Math.hypot(x - q[0], y - q[1], z - q[2]))), k = ss(1 - t / 0.03), nail = t < 0.0088 && y > -0.022 ? 0.5 : 0, c = [0.37 + 0.05 * n, 0.25 - 0.05 * k + 0.05 * n, 0.2 - 0.04 * k + 0.04 * n]; return [mix(c[0] + nail * 0.1, 0.085, g), mix(c[1] + nail * 0.12, 0.003, g), mix(c[2] + nail * 0.1, 0.002, g)]; }); surf(hand, (x, y, z) => [mix(0.52, 0.16, gore(x, y, z)), 0, 0]);
-  const fold = (x, y, z) => 0.0035 * Math.sin(z * 95 + 2.4 * Math.sin(Math.atan2(y, x) * 2 + z * 20)) + 0.004 * vn(x * 30, y * 30, z * 30), cloth = skin((x, y, z) => Math.max(cap(x, y, z, [0, 0, 0.03], [0.015, 0.004, 0.36], 0.036, 0.054) + fold(x, y, z), 0.032 - z, 0.0 - (cap(x, y, z, [0, 0, 0.0], [0, 0, 0.07], 0.029, 0.029))), [-0.075, -0.07, 0.02], [0.09, 0.075, 0.42], 0.0062); paint(cloth, (x, y, z) => { const n = 0.7 + 0.5 * vn(x * 25, y * 25, z * 25), g = 0.8 * gore(x * 0.6, y * 0.6, z * 0.6); return [mix(0.034 * n, 0.03, g), mix(0.04 * n, 0.001, g), mix(0.052 * n, 0.001, g)]; }); surf(cloth, CLOTH);
-  const g = glue([hand, cloth]), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), u = Math.max(0, -0.082 - z), a = u * 11 * (p.getX(i) > -0.05 ? 1 : 0); c[i * 3 + 1] = -Math.sin(a) * u * 0.8 - y * (1 - Math.cos(a)); c[i * 3 + 2] = u * (1 - Math.cos(a)) * 0.9; } g.morphAttributes.position = [new THREE.BufferAttribute(c, 3)]; g.morphTargetsRelative = true;
-  limb = new THREE.Mesh(g, meat('limb', { env: 0.4 })); limb.castShadow = limb.receiveShadow = true; limb.frustumCulled = false; limb.userData.dynamic = true; return limb;
+  const P = POSE.flat(0.8), m = youMats(), g = handGeo(P), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), u = Math.max(0, -0.082 - z), a = u * 11 * (p.getX(i) > -0.05 ? 1 : 0); c[i * 3 + 1] = -Math.sin(a) * u * 0.8 - y * (1 - Math.cos(a)); c[i * 3 + 2] = u * (1 - Math.cos(a)) * 0.9; } g.morphAttributes.position = [new THREE.BufferAttribute(c, 3)]; g.morphTargetsRelative = true;
+  limb = new THREE.Mesh(g, m.skin); limb.add(new THREE.Mesh(sleeveGeo(armPath(P, [0.02, 0.006, 0.4], 0.7), { seed: 5 }), m.coat)); limb.traverse((o) => { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.userData.dynamic = true; }); return limb;
 }
 
 // ------------------------------------------------------------------ the ways a back can go: pitch, yaw, roll while it is still holding, and then not.

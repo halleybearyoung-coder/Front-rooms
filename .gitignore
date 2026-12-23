@@ -4,3 +4,8 @@ node_modules/
 firebase-debug.log*
 database-debug.log*
 .claude/settings.local.json
+trailer/*.mp4
+app/build/
+download/
+# notes for the next game: just for Halley
+NOTES-FOR-THE-VALLEY-OF-FEAR.md

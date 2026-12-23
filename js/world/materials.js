@@ -23,11 +23,11 @@ export async function makeMaterials(progress = () => {}) {
 
   await step('wallpaper', () => {
     const a = TX.wallpaper({ base: '#cbbb8a', ink: '#9b8a55', stripe: '#c0ae7d', seed: 3 });
-    M.wallLiving = std({ map: a.map, normalMap: a.normalMap, normalScale: n2(0.5), roughness: 0.86 }, 1 / 0.8, { amount: 0.4, stains: 0.55, floorDark: 0.3 });
+    M.wallLiving = std({ map: a.map, normalMap: a.normalMap, normalScale: n2(0.5), roughness: 0.86 }, 1 / 0.8, { amount: 0.4, stains: 0.55, floorDark: 0.3, peel: 0.86, rich: 0.8 });
     const d = TX.wallpaper({ base: '#6a2727', ink: '#55191d', stripe: '#753230', motif: 'flower', seed: 5 });
-    M.wallDining = std({ map: d.map, normalMap: d.normalMap, normalScale: n2(0.5), roughness: 0.8 }, 1 / 0.6, { amount: 0.35, stains: 0.4, floorDark: 0.2, seed: 3 });
+    M.wallDining = std({ map: d.map, normalMap: d.normalMap, normalScale: n2(0.5), roughness: 0.8 }, 1 / 0.6, { amount: 0.35, stains: 0.4, floorDark: 0.2, seed: 3, peel: 0.84, rich: 0.8 });
     const f = TX.wallpaper({ base: '#55655f', ink: '#44524d', stripe: '#5f6f69', seed: 8 });
-    M.wallFoyer = std({ map: f.map, normalMap: f.normalMap, normalScale: n2(0.5), roughness: 0.84 }, 1 / 0.7, { amount: 0.35, stains: 0.45, floorDark: 0.25, seed: 7 });
+    M.wallFoyer = std({ map: f.map, normalMap: f.normalMap, normalScale: n2(0.5), roughness: 0.84 }, 1 / 0.7, { amount: 0.35, stains: 0.45, floorDark: 0.25, seed: 7, peel: 0.86, rich: 0.8 });
   });
   await step('carpet', () => {
     const c = TX.carpet({ base: '#62513f', seed: 7 });
@@ -48,7 +48,7 @@ export async function makeMaterials(progress = () => {}) {
     const ceil = (seed) => std({ map: p.map, normalMap: p.normalMap, normalScale: n2(0.35), roughness: 0.95 }, 1 / 0.7, { amount: 0.3, stains: 0.7, floorDark: 0, scale: 0.4, seed });
     M.ceiling = ceil(2); M.ceilingF = ceil(5); M.ceilingD = ceil(8);
     const q = TX.plaster({ base: '#b9b2a3', seed: 18, bumps: 1.2 });
-    M.plaster = std({ map: q.map, normalMap: q.normalMap, normalScale: n2(0.4), roughness: 0.9 }, 1 / 1.5, { amount: 0.5, stains: 0.6, floorDark: 0.4 });
+    M.plaster = std({ map: q.map, normalMap: q.normalMap, normalScale: n2(0.4), roughness: 0.9 }, 1 / 1.5, { amount: 0.5, stains: 0.6, floorDark: 0.4, peel: 0.95 });
     M.closet = std({ map: q.map, normalMap: q.normalMap, color: 0x8a8476, roughness: 0.92 }, 1 / 1.5, { amount: 0.6, stains: 0.7, floorDark: 0.5 });
     M.void = new THREE.MeshStandardMaterial({ color: 0x0b0a09, roughness: 1 });
   });
@@ -61,7 +61,7 @@ export async function makeMaterials(progress = () => {}) {
     M.cherry = phys({ map: c.map, normalMap: c.normalMap, normalScale: n2(0.4), roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.25 }, 1 / 0.9);
     const o = TX.woodGrain({ base: '#7d5a36', seed: 9, ring: 14 });
     M.oak = phys({ map: o.map, normalMap: o.normalMap, normalScale: n2(0.3), roughness: 0.6, clearcoat: 0.2 }, 1 / 0.9);
-    M.wainscot = phys({ map: b.map, normalMap: b.normalMap, color: 0xb0a090, roughness: 0.5, clearcoat: 0.4 }, 1 / 0.9, { amount: 0.25, stains: 0.1, floorDark: 0.2 });
+    M.wainscot = phys({ map: b.map, normalMap: b.normalMap, normalScale: n2(0.28), color: 0xb0a090, roughness: 0.56, clearcoat: 0.4 }, 1 / 0.9, { amount: 0.25, stains: 0.1, floorDark: 0.2 });
     M.bark = std({ map: TX.woodGrain({ base: '#2a1d14', seed: 13, ring: 60 }).map, roughness: 1 }, 1 / 0.4);
   });
   await step('brick', () => {
@@ -73,7 +73,7 @@ export async function makeMaterials(progress = () => {}) {
   });
   await step('fabric', () => {
     const f = TX.fabric({ base: '#4c5a3c', accent: '#6a5a34', seed: 23 });
-    M.couch = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(0.7), roughness: 0.92, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x8a9a70) }, 1 / 0.5);
+    M.couch = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(0.26), roughness: 0.92, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x8a9a70) }, 1 / 0.5);
     const g = TX.fabric({ base: '#6a3a2a', accent: '#7a4a2c', seed: 24, pattern: false });
     M.armchair = phys({ map: g.map, normalMap: g.normalMap, normalScale: n2(0.7), roughness: 0.9, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xa06048) }, 1 / 0.4);
     const h = TX.fabric({ base: '#3d1518', accent: '#4a1c1e', seed: 25, pattern: false });
@@ -87,9 +87,9 @@ export async function makeMaterials(progress = () => {}) {
   });
   await step('exterior', () => {
     const s = TX.siding({ seed: 29 });
-    M.siding = std({ map: s.map, normalMap: s.normalMap, roughness: 0.85 }, 1 / 1.6);
+    M.siding = std({ map: s.map, normalMap: s.normalMap, roughness: 0.85 }, 1 / 1.6, { amount: 0.5, stains: 0.8, floorDark: 0.4, ceiling: 40, seed: 21 });
     const sd = TX.siding({ base: '#7d7a70', seed: 30 });
-    M.sidingB = std({ map: sd.map, normalMap: sd.normalMap, roughness: 0.85 }, 1 / 1.6);
+    M.sidingB = std({ map: sd.map, normalMap: sd.normalMap, roughness: 0.85 }, 1 / 1.6, { amount: 0.5, stains: 0.8, floorDark: 0.4, ceiling: 40, seed: 22 });
     const g = TX.ground({ seed: 31 });
     M.ground = std({ map: g.map, roughness: 1 }, 1 / 3);
     M.road = std({ color: 0x1c1d1f, roughness: 0.9 });

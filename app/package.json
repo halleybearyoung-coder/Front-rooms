@@ -1,0 +1,11 @@
+{
+  "name": "the-abandoned",
+  "productName": "The Abandoned",
+  "version": "1.0.0",
+  "description": "A horror escape room in ten levels",
+  "author": "Halley Young (Asteroid Works)",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "@electron/packager": "20.3.1", "three": "0.170.0" }
+}

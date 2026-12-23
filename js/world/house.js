@@ -91,7 +91,7 @@ export function buildHouse(ctx) {
 function box2(x0, x1, z0, z1) { return { x0, x1, z0, z1 }; }
 
 // Wall along an axis with openings. axis 'z' = wall at z=at spanning x; axis 'x' = wall at x=at spanning z.
-function wall(ctx, side, { axis, at, from, to, neg, pos, openings = [], h = H, t = T }) {
+export function wall(ctx, side, { axis, at, from, to, neg, pos, openings = [], h = H, t = T }) {
   const { b, M, colliders } = ctx;
   const A = from - t / 2, B = to + t / 2;
   const ops = openings.slice().sort((p, q) => p.a - q.a);

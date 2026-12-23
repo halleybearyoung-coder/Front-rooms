@@ -18,7 +18,7 @@ export const FilmShader = {
     grain: { value: 0.045 },
     vignette: { value: 0.8 },
     aberration: { value: 0.0013 },
-    scan: { value: 0.022 },
+    scan: { value: 0.022 }, tape: { value: 1 }, // tape: the tracking line that climbs the picture
     distort: { value: 0.055 },
     glitch: { value: 0 },
     flash: { value: 0 },
@@ -40,7 +40,7 @@ export const FilmShader = {
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float time, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, beat, wet, halation, sharpen, contrast, shut; uniform vec2 res, vel; uniform float jolt, neg; uniform vec3 tintLo, tintHi, flashTint;
+    uniform sampler2D tDiffuse; uniform float time, tape, grain, vignette, aberration, scan, distort, glitch, flash, fade, sat, warmth, pulse, beat, wet, halation, sharpen, contrast, shut; uniform vec2 res, vel; uniform float jolt, neg; uniform vec3 tintLo, tintHi, flashTint;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     float lum(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
@@ -68,7 +68,7 @@ export const FilmShader = {
       float band = step(1.0 - glitch*0.18, hash(vec2(row, floor(time*24.0))));
       uv.x += (hash(vec2(floor(time*30.0), row)) - 0.5) * 0.07 * glitch * band;
       float tl = fract(time*0.11 + 0.3);
-      float trk = smoothstep(0.035, 0.0, abs(uv.y - tl)) * (0.10 + glitch);
+      float trk = smoothstep(0.035, 0.0, abs(uv.y - tl)) * (0.10*tape + glitch);
       uv.x += trk * 0.012 * sin(uv.y*500.0 + time*50.0);
       vec2 dir = cc * (aberration + glitch*0.008 + pulse*0.004 + beat*0.0035) * 2.0;
       vec2 px = 1.0/res; vec3 col, c0 = texture2D(tDiffuse, uv).rgb;
@@ -264,30 +264,77 @@ export function beamMaterial() {
 
 // ---------------------------------------------------------------- world-space grime for standard materials
 // Breaks up tiling: darkens corners near floor/ceiling, adds water stains and roughness variation.
-export function addGrime(material, { amount = 0.35, scale = 0.6, stains = 0.4, ceiling = 2.9, floorDark = 0.25, seed = 0 } = {}) {
+// What time has done to a place. The colours are shared by every wall in the level and change with it (ageFor): damp climbing up from the
+// floor, a pale middle, smoke hanging under the ceiling, and two colours the paint drifts between. under: what shows where it has peeled.
+const C3 = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) }), AGE = { aDamp: C3(0.4, 0.46, 0.42), aCool: C3(0.82, 0.95, 1.02), aWarm: C3(1.12, 0.98, 0.78), aSmoke: C3(0.58, 0.47, 0.34), aUnder: C3(0.36, 0.32, 0.26), aVein: { value: 0.5 }, aBack: { value: new THREE.Vector4(0.042, 1.3, 0.005, 0) } };
+const AGES = { // damp, cool, warm, smoke, under, cracks
+  1: [[0.30, 0.36, 0.30], [0.74, 0.94, 0.92], [1.18, 0.98, 0.66], [0.52, 0.37, 0.22], [0.40, 0.35, 0.27], 0.45],     // nicotine and damp
+  2: [[0.22, 0.30, 0.24], [0.62, 0.84, 0.98], [1.20, 0.92, 0.66], [0.42, 0.46, 0.54], [0.23, 0.105, 0.07], 0.8],      // moss, rain and rust
+  3: [[0.24, 0.38, 0.30], [0.68, 0.98, 0.90], [1.16, 0.86, 0.72], [0.50, 0.40, 0.28], [0.42, 0.37, 0.28], 0.5],      // pool water behind the paper
+  4: [[0.30, 0.24, 0.36], [0.84, 0.80, 1.06], [1.16, 0.90, 0.86], [0.46, 0.36, 0.42], [0.24, 0.23, 0.24], 0.6],      // a bruise
+  5: [[0.16, 0.34, 0.32], [0.56, 0.98, 1.00], [1.10, 0.96, 0.70], [0.34, 0.42, 0.46], [0.20, 0.24, 0.21], 0.5],      // verdigris
+  6: [[0.30, 0.30, 0.24], [0.76, 0.92, 0.96], [1.18, 0.90, 0.70], [0.54, 0.50, 0.46], [0.34, 0.30, 0.25], 0.7],      // salt and rust
+  7: [[0.36, 0.17, 0.13], [0.74, 0.98, 0.84], [1.16, 0.92, 0.72], [0.36, 0.34, 0.26], [0.32, 0.27, 0.22], 0.6],      // what they hosed off the floor
+  8: [[0.32, 0.26, 0.24], [0.82, 0.90, 1.04], [1.14, 0.94, 0.76], [0.44, 0.38, 0.34], [0.30, 0.24, 0.18], 0.35],     // soot
+  9: [[0.30, 0.14, 0.14], [0.86, 0.76, 0.96], [1.22, 0.88, 0.62], [0.44, 0.28, 0.20], [0.38, 0.32, 0.25], 0.5],      // gold leaf over dried red
+  10: [[0.26, 0.09, 0.07], [0.80, 0.74, 0.70], [1.18, 0.86, 0.54], [0.24, 0.15, 0.11], [0.30, 0.13, 0.10], 1.0],     // the same yellow, with something under it
+};
+AGES[9.5] = [[0.24, 0.20, 0.15], [0.78, 0.86, 0.80], [1.18, 0.94, 0.60], [0.36, 0.25, 0.15], [0.36, 0.30, 0.22], 0.7];
+// what the wall is built of behind the paper: how tall and how long one piece is, how wide the gap, and whether it is wet
+const BACK = { 1: [0.042, 1.3, 0.005, 0], 2: [0.078, 0.235, 0.006, 0], 3: [0.042, 1.3, 0.005, 0], 4: [0.2, 0.4, 0.006, 0], 5: [0.2, 0.4, 0.006, 0.4], 6: [0.14, 1.9, 0.004, 0], 7: [0, 1, 0, 0], 8: [0.12, 1.6, 0.003, 0], 9: [0.042, 1.3, 0.005, 0], 9.5: [0.042, 1.3, 0.005, 0], 10: [0, 1, 0, 1] };
+export function ageFor(no) { const a = AGES[no] || AGES[1]; ['aDamp', 'aCool', 'aWarm', 'aSmoke', 'aUnder'].forEach((k, i) => AGE[k].value.set(...a[i])); AGE.aVein.value = a[5]; AGE.aBack.value.set(...(BACK[no] || BACK[1])); }
+// peel: how much of the paint or paper has let go (0 for tile, metal and wood)
+export function addGrime(material, { amount = 0.35, scale = 0.6, stains = 0.4, ceiling = 2.9, floorDark = 0.25, seed = 0, peel = 0, rich = null } = {}) {
+  const own = { gAmount: { value: amount }, gScale: { value: scale }, gStains: { value: stains }, gCeil: { value: ceiling }, gFloor: { value: floorDark }, gSeed: { value: seed }, gPeel: { value: peel }, gRich: { value: rich ?? Math.min(1, 0.3 + stains * 0.8) } };
+  const vary = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <project_vertex>', '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;'); };
+  // Chromebook mode gets the gradients without the noise
+  material.userData.litePatch = ['age', (sh) => { Object.assign(sh.uniforms, own, AGE); vary(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; uniform float gCeil, gRich; uniform vec3 aDamp, aCool, aWarm, aSmoke;').replace('#include <map_fragment>', `#include <map_fragment>
+        float gW = sin(vGW.x*1.7 + sin(vGW.z*2.3))*sin(vGW.z*1.3 + sin(vGW.x*1.9) + 1.0), gH = clamp(vGW.y/(gCeil > 20.0 ? 6.0 : gCeil), 0.0, 1.0);
+        diffuseColor.rgb *= mix(vec3(1.0), mix(aCool, aWarm, gW*0.5 + 0.5), 0.5*gRich) * mix(vec3(1.0), aDamp, smoothstep(0.75 + gW*0.2, 0.0, vGW.y)*0.75*gRich) * mix(vec3(1.0), aSmoke, smoothstep(0.6, 1.05, gH + gW*0.08)*0.8*gRich);`); }];
   material.onBeforeCompile = (sh) => {
-    sh.uniforms.gAmount = { value: amount };
-    sh.uniforms.gScale = { value: scale };
-    sh.uniforms.gStains = { value: stains };
-    sh.uniforms.gCeil = { value: ceiling };
-    sh.uniforms.gFloor = { value: floorDark };
-    sh.uniforms.gSeed = { value: seed };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    Object.assign(sh.uniforms, own, AGE); vary(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vGW; uniform float gAmount, gScale, gStains, gCeil, gFloor, gSeed;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGW; uniform float gAmount, gScale, gStains, gCeil, gFloor, gSeed, gPeel, gRich, aVein; uniform vec4 aBack; uniform vec3 aDamp, aCool, aWarm, aSmoke, aUnder;\n${NOISE}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 gp = vGW * gScale + gSeed;
-        float gN = fbm3(gp);
+        float gN = fbm3(gp), gWet = 0.0, gLift = 0.0;
         float gS = smoothstep(0.62, 0.78, fbm3(gp * 0.7 + 13.0)) * gStains;
         float gRim = smoothstep(0.85, 0.0, vGW.y) * gFloor + smoothstep(gCeil - 0.6, gCeil, vGW.y) * gFloor * 0.6;
         float gK = 1.0 - gAmount * (gN - 0.35) - gS * 0.35 - gRim * 0.5;
         diffuseColor.rgb *= clamp(gK, 0.4, 1.25);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, 0.95, 0.75), gS);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (gN - 0.5) * 0.25, 0.05, 1.0);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, 0.95, 0.75), gS);
+        vec3 gFN = cross(dFdx(vGW), dFdy(vGW)); gFN /= max(length(gFN), 1e-9);
+        float gA = (1.0 - smoothstep(0.45, 0.8, abs(gFN.y))) * gRich;
+        if (gA > 0.02) { // anything that stands up
+          float along = abs(gFN.x) > abs(gFN.z) ? vGW.z : vGW.x, hh = clamp(vGW.y / (gCeil > 20.0 ? 6.0 : gCeil), 0.0, 1.0), wob = gN - 0.47;
+          float b2 = vn3(gp * 0.8 + 57.0), b1 = vn3(vGW * 1.7 + gSeed + 31.0), fine = vn3(vGW * 19.0), mid = vn3(vGW * 6.3 + 9.0);
+          // two colours sliding into each other, like skin over a bruise, and a pale middle
+          vec3 c = diffuseColor.rgb * mix(vec3(1.0), mix(aCool, aWarm, smoothstep(0.28, 0.72, b2 + wob * 0.5)), 0.72 * gA);
+          c *= 1.0 + 0.2 * gA * smoothstep(0.16, 0.5, hh) * smoothstep(0.92, 0.5, hh) * (0.6 + 0.8 * b1);
+          // damp: where it has got to so far, and the brown line where it stopped last time
+          float tide = 0.16 + 0.75 * vn3(vec3(along * 0.62, gSeed, 2.0)) + 0.13 * vn3(vec3(along * 3.7, gSeed + 4.0, 2.0)), damp = smoothstep(tide + 0.22, tide - 0.42, vGW.y + wob * 0.3), ring = smoothstep(0.075, 0.0, abs(vGW.y - tide - 0.2 - wob * 0.24)) * smoothstep(0.35, 0.6, b1 + 0.15);
+          c *= mix(vec3(1.0), aDamp, damp * 0.92 * gA); c = mix(c, c * vec3(0.60, 0.42, 0.24), ring * 0.62 * gA);
+          // smoke under the ceiling
+          float smoke = smoothstep(0.5, 1.06, hh + wob * 0.45); c *= mix(vec3(1.0), aSmoke, smoke * 0.95 * gA);
+          // it has run down from the top
+          float rn = vn3(vec3(along * 13.0, vGW.y * 0.5, gSeed + 7.0)) * 0.62 + vn3(vec3(along * 3.1, vGW.y * 0.22, gSeed + 3.0)) * 0.5, run = smoothstep(0.66, 0.86, rn) * smoothstep(0.02, 0.8, hh);
+          c = mix(c, c * (aDamp * 0.75 + 0.12), run * 0.72 * gA);
+          // mould, in the wet and in the corners
+          float mould = smoothstep(0.60, 0.80, fine * 0.42 + b1 * 0.38 + mid * 0.22 + 0.12 * damp) * max(damp, smoke * 0.75); c = mix(c, vec3(0.012, 0.017, 0.010) + aDamp * 0.02, mould * 0.8 * gA);
+          // hairline cracks, thick as veins on the last level
+          float vq = abs(vn3(gp * 2.6 + vec3(gN * 3.4, b1 * 1.3, 0.0) + 5.0) - 0.5), crack = smoothstep(0.022 + 0.02 * aVein, 0.0, vq) * smoothstep(0.50, 0.66, b2 + 0.1 * smoke) * aVein; c *= 1.0 - crack * 0.72 * gA;
+          // paint that has let go: a dark edge, a pale lip, and what is behind it
+          float pe = b1 * 0.42 + mid * 0.34 + gN * 0.34 + 0.07 * damp + 0.05 * smoke - (1.0 - gPeel) * 0.6, bare = smoothstep(0.700, 0.712, pe), lip = smoothstep(0.676, 0.700, pe) - bare, dark = smoothstep(0.735, 0.712, pe) * bare;
+          float slip = 0.0; if (bare > 0.01) { // bricks, blocks or laths
+            vec3 u = aUnder * (0.5 + 0.5 * fine + 0.35 * b2) * mix(0.3, 1.0, smoothstep(0.01, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)))); if (aBack.x > 0.0) { float cy = vGW.y / aBack.x, ro = floor(cy), cx = along / aBack.y + 0.5 * mod(ro, 2.0) + 0.13 * h31(vec3(ro, 3.0, 1.0)), co = floor(cx); vec2 q = vec2(fract(cx) * aBack.y, fract(cy) * aBack.x); float jd = min(min(q.x, aBack.y - q.x), min(q.y, aBack.x - q.y)), aa = length(fwidth(vec2(vGW.y, along))) + 0.002, joint = smoothstep(aBack.z + aa, aBack.z - aa * 0.3, jd); u *= 0.72 + 0.6 * h31(vec3(ro, co, 7.0)); u *= 1.0 - 0.72 * joint; slip = joint * 0.8; }
+            c = mix(c, u * mix(1.0, 0.55, damp) * (1.0 - 0.6 * dark), bare * 0.96); } c *= 1.0 + 0.4 * lip;
+          gWet = max(max(damp * 0.75, run * 0.6) * (1.0 - mould), bare * aBack.w) * gA; gLift = (lip - dark - crack * 0.6 - slip) * gA; diffuseColor.rgb = c;
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(roughnessFactor, 0.24, gWet * 0.7) + (gN - 0.5) * 0.25 + abs(gLift) * 0.2, 0.05, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float gd = length(vViewPosition); if (gd < 9.0) { vec3 gX = dFdx(-vViewPosition), gY = dFdy(-vViewPosition), r1 = cross(gY, normal), r2 = cross(normal, gX); float det = dot(gX, r1); vec3 gg = sign(det) * (dFdx(gLift) * r1 + dFdy(gLift) * r2); normal = normalize(abs(det) * normal - gg * 0.012 * (1.0 - gd / 9.0)); } }`);
   };
-  material.customProgramCacheKey = () => `grime${amount}${scale}${stains}${floorDark}`;
+  material.customProgramCacheKey = () => 'grime3';
   return material;
 }
 

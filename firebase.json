@@ -4,7 +4,7 @@
   },
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "database.rules.json", "serve.py", "README.md", ".firebaserc", ".claude/**", "legacy/**", "**/.*", "**/node_modules/**"],
+    "ignore": ["firebase.json", "database.rules.json", "serve.py", "README.md", ".firebaserc", ".claude/**", "legacy/**", "trailer/**", "app/**", "download/**", "**/.*", "**/node_modules/**"],
     "headers": [
       { "source": "**/*.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]

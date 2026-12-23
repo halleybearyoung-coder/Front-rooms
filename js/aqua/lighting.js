@@ -25,8 +25,8 @@ export class AquaLighting {
   setLite(on) { this.lite = on; for (const l of [...this.slots.map((s) => s.l), this.torch]) l.castShadow = !on; this.torch.map = on ? null : this.cookie; for (const r of this.rects) r.visible = !on; this.markShadows(); }
   level(f) { return f.level * (this.c[f.c] ?? 0) * (f.c === 'mains' && -f.pos.z > this.wave ? 0 : 1) * (f.off ? 0 : 1); }
   visible(z, p) {
-    const o = this.open, s = new Set([z]); if (z === 'deep') return new Set(['deep', 'hall', 'dive']); if (z === 'pump' || z === 'off') { s.add('staff'); return s; } if (z === 'staff') { s.add('pump'); if (o.has('off')) s.add('off'); if (o.has('staff')) s.add('lobby'); if (o.has('staff') && p.z > 2) s.add('jelly'); if (o.has('staff') || p.z < -15) s.add('hall'); return s; }
-    if (z === 'dive') { s.add('hall'); s.add('deep'); return s; } for (const k of ['lobby', 'jelly', 'hall']) s.add(k); if (z !== 'jelly' || p.z < -13) s.add('tun'); if (z === 'lobby' && o.has('staff')) s.add('staff'); if (z === 'hall') { s.add('staff'); if (o.has('dive')) s.add('dive'); } if (z !== 'tun') s.add('deep'); return s;
+    const o = this.open, s = new Set([z]); if (z === 'deep') return new Set(['deep', 'hall', 'dive']); if (z === 'pump' || z === 'off') { s.add('staff'); return s; } if (z === 'staff') { s.add('pump'); s.add('off'); if (o.has('staff')) s.add('lobby'); if (o.has('staff') && p.z > 2) s.add('jelly'); if (o.has('staff') || p.z < -15) s.add('hall'); return s; }
+    if (z === 'dive') { s.add('hall'); s.add('deep'); return s; } for (const k of ['lobby', 'jelly', 'hall']) s.add(k); s.add('tun'); if (z === 'lobby' && o.has('staff')) s.add('staff'); if (z === 'hall') { s.add('staff'); if (o.has('dive')) s.add('dive'); } if (z !== 'tun') s.add('deep'); return s;
   }
   snap(p) { this.last = p.clone(); this.water(9); this.circuits(); this.assign(p, true); for (const s of [...this.slots, ...this.neon]) s.k = s.f ? 1 : 0; this.apply(1, 1); this.setHemi(1); this.markShadows(); }
   circuits() { this.c.mains = this.power * this.cut; }

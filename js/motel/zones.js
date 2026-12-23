@@ -19,5 +19,5 @@ export class ZoneBatcher {
 }
 // what might be in view from a zone (generous: a corridor is a long line of sight)
 export function seenFrom(z, open) {
-  const s = new Set([z]), add = (...a) => a.forEach((k) => s.add(k)); if (z === 'lobby') add('hall', 'pass', 'out'); else if (z === 'hall') { add('lobby', 'pool', 'out'); for (const r of open) s.add(r); } else if (z === 'pool') { add('hall', 'pass'); if (open.has('pump')) s.add('pump'); } else if (z === 'pass') add('lobby', 'pool', 'hall', 'out'); else if (z === 'pump') add('hall', 'pool'); else if (z === 'out') add('lobby', 'hall'); else if (open.has(z)) add('hall'); return s;
+  const s = new Set([z]), add = (...a) => a.forEach((k) => s.add(k)); if (z === 'lobby') add('hall', 'pass', 'out'); else if (z === 'hall') { add('lobby', 'pool', 'out', 'pass'); for (const r of open) s.add(r); } else if (z === 'pool') { add('hall', 'pass'); if (open.has('pump')) s.add('pump'); } else if (z === 'pass') add('lobby', 'pool', 'hall', 'out'); else if (z === 'pump') add('hall', 'pool'); else if (z === 'out') add('lobby', 'hall'); else add('hall'); return s;
 }

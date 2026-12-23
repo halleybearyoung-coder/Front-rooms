@@ -1,8 +1,8 @@
 // The two ends of Level 10. How it starts: the same couch, the same ceiling, and a television that shows you the room you are in.
 // How it finishes: the lift, a panel full of buttons that do nothing, doors that take their time, and then up, to where the lights say
-// THE NON-SENSICAL and there isn't any floor.
+// THE VALLEY OF FEAR and there isn't any floor.
 import * as THREE from 'three';
-import { mesh } from '../gfx/builder.js';
+import { handGeo, sleeveGeo, armPath, POSE } from '../gfx/you.js';
 import { pose } from './last.js';
 import { to } from '../terror/house.js';
 
@@ -33,17 +33,14 @@ export async function intro(lv) {
 
 // ---------------------------------------------------------------- your hand, pointing. The tip of the finger is at the origin
 function finger(m) {
-  const g = new THREE.Group(), add = (o) => { o.castShadow = false; o.frustumCulled = false; o.userData.noAO = o.userData.dynamic = true; o.renderOrder = 3; g.add(o); return o; }, tube = (P, r, mat, n = 18) => add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map((q) => V(...q))), n, r, 14), mat)), ball = (x, y, z, r) => add(mesh(new THREE.SphereGeometry(r, 16, 12), m.glove, x, y, z));
-  tube([[0, 0, 0.009], [0, 0.004, 0.036], [0, 0.007, 0.062], [0, 0.002, 0.1]], 0.0098, m.glove); ball(0, 0, 0.0095, 0.0098); ball(0, 0.0055, 0.037, 0.0106); ball(0, 0.007, 0.064, 0.011);
-  for (let i = 1; i < 4; i++) { const x = 0.0215 * i, z = 0.004 * i * i; tube([[x, 0, 0.1 + z], [x, 0.005, 0.07 + z], [x, -0.012, 0.052 + z], [x, -0.033, 0.062 + z], [x - 0.002, -0.034, 0.088 + z]], 0.0102 - 0.0006 * i, m.glove); ball(x, 0.003, 0.0655 + z, 0.0112); ball(x - 0.002, -0.034, 0.088 + z, 0.0098); }
-  tube([[-0.012, -0.012, 0.15], [-0.027, -0.018, 0.118], [-0.022, -0.029, 0.088], [-0.002, -0.036, 0.074]], 0.0112, m.glove); ball(-0.002, -0.036, 0.074, 0.0112); const palm = ball(0.029, -0.01, 0.132, 1); palm.scale.set(0.043, 0.0235, 0.049); palm.rotation.y = -0.12;
-  tube([[0.028, -0.01, 0.15], [0.03, -0.018, 0.2], [0.036, -0.04, 0.28]], 0.0275, m.glove); tube([[0.03, -0.022, 0.2], [0.033, -0.031, 0.245]], 0.034, m.glove, 8); tube([[0.032, -0.03, 0.235], [0.042, -0.065, 0.36], [0.06, -0.13, 0.56], [0.08, -0.2, 0.78]], 0.051, m.coat, 26); g.visible = false; return g;
+  const g = new THREE.Group(), P = POSE.point(); g.add(new THREE.Mesh(handGeo(P), m.skin), new THREE.Mesh(sleeveGeo(armPath(P, [0.085, -0.2, 0.75], 0.3), { seed: 3 }), m.coat)); for (const o of g.children) { o.castShadow = false; o.frustumCulled = false; o.userData.noAO = o.userData.dynamic = true; o.renderOrder = 3; } g.visible = false; return g;
 }
 // ---------------------------------------------------------------- a sign made of light bulbs, put up by somebody who had seen writing, once
 function sign() {
   const g = new THREE.Group(), L = [], glyph = (ch, w = 11, h = 15) => { const a = document.createElement('canvas'); a.width = w * 6; a.height = h * 6; const c = a.getContext('2d'); c.fillStyle = '#fff'; c.font = `900 ${h * 7.4}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(w * 3, h * 3.3); c.scale(0.86, 1); c.fillText(ch, 0, 0); c.restore(); const d = c.getImageData(0, 0, a.width, a.height).data, b = document.createElement('canvas'), S = 16; b.width = w * S; b.height = h * S; const x = b.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, b.width, b.height); x.globalCompositeOperation = 'lighter'; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { if (d[((j * 6 + 3) * a.width + i * 6 + 3) * 4 + 3] < 120 || R() < 0.05) continue; const X = (i + 0.5) * S, Y = (j + 0.5) * S, q = x.createRadialGradient(X, Y, 0, X, Y, S * 0.95); q.addColorStop(0, 'rgba(255,250,235,1)'); q.addColorStop(0.28, 'rgba(255,214,140,0.9)'); q.addColorStop(0.5, 'rgba(180,90,30,0.28)'); q.addColorStop(1, 'rgba(60,20,0,0)'); x.fillStyle = q; x.fillRect(X - S, Y - S, S * 2, S * 2); } const t = new THREE.CanvasTexture(b); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const put = (ch, x, y, s, o = {}) => { const m = new THREE.MeshBasicMaterial({ map: glyph(ch), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }), q = new THREE.Mesh(new THREE.PlaneGeometry(s * 0.72, s), m); q.position.set(x, y, 0); q.rotation.z = o.r || 0; q.scale.x = o.f ? -1 : 1; q.userData.dynamic = q.userData.noAO = true; q.frustumCulled = false; m.color.setScalar(0.015); g.add(q); L.push({ q, m, k: 0, on: false, bad: o.bad || 0, r: o.r || 0, hang: o.hang }); };
-  [...'THE'].forEach((c, i) => put(c, -0.3 + i * 0.3, 0.56 + 0.02 * (i % 2), 0.36, { r: [0.08, -0.05, 0.12][i] })); const r = [0.05, -0.09, PI + 0.06, 0.2, -0.06, 0.1, 0.04, PI - 0.1, 0.07, -0.42, 0.05, -0.1]; [...'NON-SENSICAL'].forEach((c, i) => put(c, -2.04 + i * 0.37, 0.05 + 0.05 * Math.sin(i * 2.3) - (i === 9 ? 0.07 : 0), 0.52, { r: r[i], f: i === 0 || i === 6, bad: [0, 0, 0.2, 0, 0, 0, 0.5, 0, 0, 0.3, 0, 0][i], hang: i === 9 }));
+  const say = (s, x, y, size, dx, r, o = {}) => [...s].forEach((c, i) => put(c, x + i * dx, y + 0.02 * Math.sin((x + i) * 5.3), size, { r: r[i], f: (o.f || []).includes(i), bad: (o.bad || {})[i], hang: o.hang === i }));
+  say('THE', -0.3, 0.72, 0.36, 0.3, [0.08, -0.05, 0.12]); say('VALLEY', -1.12, 0.22, 0.64, 0.45, [-0.09, 0.05, 0.12, -0.2, -0.06, 0.1], { bad: { 2: 0.4 } }); say('OF', -1.12, -0.38, 0.36, 0.3, [0.07, -0.12]); say('FEAR', -0.3, -0.4, 0.68, 0.48, [-0.07, 0.04, -0.4, 0.1], { bad: { 0: 0.3 }, hang: 2 });
   return { g, L, update(t) { let s = 0; for (const l of L) { const f = l.on ? (l.bad && Math.sin(t * 19 + l.bad * 40) * Math.sin(t * 7.3) > 0.62 - l.bad ? 0.12 : 1) : 0; l.k += (f - l.k) * 0.5; l.m.color.setScalar(0.015 + 1.25 * l.k); if (l.hang) l.q.rotation.z = l.r + 0.16 * Math.sin(t * 1.7); s += l.k; } return s / L.length; } };
 }
 

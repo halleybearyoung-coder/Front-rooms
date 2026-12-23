@@ -24,7 +24,7 @@ export class MallLighting {
   level(f) { const k = this.c[f.c] ?? 0; if (f.c === 'emerg' || f.c === 'claw') return f.level; return f.level * k * (f.pos.z > this.wave ? 1 : 0); }
   // which zones can be seen from here
   visible(z, p) {
-    if (z === 'off') return this.open.has('off') ? new Set(['off', 'h1', 'h2', 'hf']) : new Set(['off']); const s = new Set(['h0', 'h1', 'h2', 'h3']); s.add(z); if (p.z > -16) s.add('arc'); if (p.z < -8) s.add('hf'); if (this.open.has('off') && p.z < -12) s.add('off'); if (!this.shut && p.z < -8) s.add('show'); if (z === 'arc') { s.delete('h3'); s.delete('hf'); } return s;
+    if (z === 'off') return new Set(['off', 'h1', 'h2', 'hf']); const s = new Set(['h0', 'h1', 'h2', 'h3', 'hf']); s.add(z); if (p.z > -26) s.add('arc'); if (this.open.has('off') && p.z < -12) s.add('off'); s.add('show'); if (z === 'arc' && p.x > 7) { s.delete('h3'); s.delete('hf'); s.delete('show'); } return s;
   }
   snap(p) { this.last = p.clone(); this.circuits(); this.assign(p, true); for (const s of [...this.slots, ...this.neon]) s.k = s.f ? 1 : 0; this.apply(1, 1); this.setHemi(1); this.markShadows(); }
   circuits() { const m = this.power * this.cut; this.c.mains = this.c.show = this.c.cctv = m; this.c.hf = m * this.hf; }

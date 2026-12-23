@@ -7,6 +7,7 @@ import { beamMaterial, crtMaterial } from '../gfx/shaders.js';
 import { mulberry } from '../world/house.js';
 import { neonSign, panel, weather, atlasUV } from './textures.js';
 import { buildCar, mergeCar } from './cars.js';
+import { boothInside, shopFront, dirtyGlass } from './dressing.js';
 
 const PI = Math.PI;
 const cyl = (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s);
@@ -29,7 +30,7 @@ const PARKED = [
 
 export function buildLot(ctx) {
   const { b, M, scene, colliders, occluders } = ctx, P = {};
-  const solid = (x0, x1, z0, z1, h = 1.4) => { const c = { x0, x1, z0, z1 }; colliders.push(c); if (h > 1.2) occluders.push({ x0, x1, z0, z1, h }); return c; };
+  const solid = (x0, x1, z0, z1, h = 1.4, clear = false) => { const c = { x0, x1, z0, z1 }; colliders.push(c); if (h > 1.2) occluders.push({ x0, x1, z0, z1, h, clear }); return c; }; // clear: there is glass in it, so it hides nothing
 
   // ------------------------------------------------------------ ground
   const ground = new THREE.Mesh(faceGeo(V(-60, 0, 60), V(1, 0, 0), V(0, 0, -1), 120, 120, M.asphalt.userData.uv), M.asphalt);
@@ -75,7 +76,7 @@ export function buildLot(ctx) {
     return { x: hx, y: LAMP_H + 0.12, z: L.z, first: !!L.first, bulbMat, beam, beamMat, id: 'ABCDEF'[i] };
   });
 
-  storefront(ctx, P, solid);
+  storefront(ctx, P, solid); shopFront(ctx, P, solid, { z: -22, H: 5.6 });
   perimeter(ctx, P, solid);
   payIsland(ctx, P, solid);
   booth(ctx, P, solid);
@@ -93,7 +94,7 @@ export function buildLot(ctx) {
     car.group.position.set(x, 0, z); car.group.rotation.y = face; scene.add(car.group);
     if (lite && !mine) car.group = bake(car.group);
     car.x = x; car.z = z; car.face = face; car.row = row; car.mine = !!mine; car.dir = V(Math.sin(face), 0, Math.cos(face));
-    car.collider = solid(x - car.w - 0.05, x + car.w + 0.05, z - car.half - 0.05, z + car.half + 0.05, type === 'van' ? 2.0 : 1.4);
+    car.collider = solid(x - car.w - 0.05, x + car.w + 0.05, z - car.half - 0.05, z + car.half + 0.05, type === 'van' ? 2.0 : 1.4, true);
     car.occluder = occluders[occluders.length - 1];
     return car;
   });
@@ -115,8 +116,7 @@ function storefront({ b, M, scene }, P, solid) {
   wall(-21, -6.5, 0, H, M.stucco); wall(6.5, 8.6, 0, H, M.stucco); wall(11.2, 21, 0, H, M.stucco); wall(8.6, 11.2, 2.6, H, M.stucco);
   wall(-6.5, 6.5, 0, 0.55); wall(-6.5, 6.5, 3.3, H, M.stucco);
   for (const x of [-20.98, -14, -7.0, 6.9, 11.7, 17, 20.5]) b.add(boxMesh(M.brick, x, x + 0.5, 0, H + 0.15, z, z + 0.16));
-  b.add(boxMesh(M.concrete, -21.2, 21.2, H, H + 0.28, z - 0.6, z + 0.3)); // coping
-  solid(-21.5, 21.5, z - 5, z + 0.18, 6);
+  solid(-21.5, 21.5, z - 5, z + 0.18, 6, true);
   // sidewalk + painted curb
   b.add(boxMesh(M.concrete, -21, 21, 0, 0.13, z, -19.75)); b.add(boxMesh(M.curbRed, -21, 21, 0, 0.135, -19.75, -19.6));
   // canopy with a dead strip light
@@ -128,7 +128,7 @@ function storefront({ b, M, scene }, P, solid) {
     for (let y = 0.78, i = 0; y < 2.9; y += 0.47, i++) { const m = boxMesh(M.ply, x0 - 0.1, x1 + 0.1, y, y + 0.43, z + 0.03, z + 0.06); m.rotation.z = ((i * 31) % 5 - 2) * 0.009; b.add(m); }
   }
   // chained glass doors
-  b.add(boxMesh(M.carGlass, 8.7, 11.1, 0.1, 2.5, z - 0.12, z - 0.1));
+  { const g = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.2), dirtyGlass(7, [[0.3, 0.42, 1.0, 0.1, 0], [0.72, 0.5, 0.95, -0.12, 14]], 0.55)); g.position.set(9.9, 1.42, z - 0.11); g.renderOrder = 3; g.userData.noAO = true; scene.add(g); }
   for (const x of [8.6, 9.84, 11.12]) b.add(boxMesh(M.galv, x, x + 0.09, 0, 2.6, z - 0.14, z - 0.04)); b.add(boxMesh(M.galv, 8.6, 11.2, 2.5, 2.6, z - 0.14, z - 0.04)); b.add(boxMesh(M.galv, 8.6, 11.2, 0.13, 0.35, z - 0.14, z - 0.05));
   for (let i = 0; i < 26; i++) { const k = i / 25; b.add(mesh(new THREE.TorusGeometry(0.028, 0.007, 5, 10), M.steel, 9.5 + k * 0.8, 1.12 - Math.sin(k * PI) * 0.16, z + 0.01, 0, i % 2 ? PI / 2 : 0, k * 2)); }
 
@@ -265,15 +265,13 @@ function booth({ b, M, scene }, P, solid) {
   w(x0, x1, 0.16, 1.05, z1 - 0.08, z1); w(x0, x0 + 0.08, 0.16, 1.05, z0, z1); w(x1 - 0.08, x1, 0.16, 1.05, z0, z1); w(x0, x0 + 1.05, 0.16, 1.05, z0, z0 + 0.08); // door gap x 6.95..7.85
   for (const [x, z] of [[x0, z0], [x1 - 0.08, z0], [x0, z1 - 0.08], [x1 - 0.08, z1 - 0.08], [x0 + 1.0, z0]]) w(x, x + 0.08, 1.05, 2.3, z, z + 0.08, M.metalGrey);
   b.add(mesh(rbox(2.7, 0.2, 2.9, 0.06, 2, 1 / 1.6), M.metalGrey, 7, 2.42, 18.6)); w(x0, x1, 2.2, 2.32, z0, z1, M.metalGrey);
-  for (const [gw, x, z, r] of [[2.1, 7, z1 - 0.04, 0], [2.3, x0 + 0.04, 18.6, PI / 2], [2.3, x1 - 0.04, 18.6, PI / 2], [1.0, x0 + 0.52, z0 + 0.04, 0]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(gw, 1.16), new THREE.MeshPhysicalMaterial({ color: 0x9fb0b0, transparent: true, opacity: 0.16, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false })); g.position.set(x, 1.63, z); g.rotation.y = r; g.renderOrder = 3; g.userData.noAO = true; scene.add(g); }
-  // counter, stool, papers, charger
-  w(x0 + 0.1, x1 - 0.1, 0.98, 1.03, z1 - 0.75, z1 - 0.07, M.woodDark); b.add(mesh(cyl(0.17, 0.17, 0.05, 16), M.plasticRed, 6.5, 0.75, 18.7)); b.add(mesh(cyl(0.025, 0.03, 0.55, 8), M.steel, 6.5, 0.44, 18.7));
-  for (let i = 0; i < 5; i++) b.add(mesh(new THREE.BoxGeometry(0.21, 0.004, 0.28), M.paper, 6.3 + i * 0.07, 1.035 + i * 0.005, 19.3 + (i % 2) * 0.05, 0, i * 0.4, 0));
-  const pivot = new THREE.Group(); pivot.position.set(6.97, 0, z0 + 0.04); pivot.add(boxMesh(M.metalGrey, 0, 0.9, 0.17, 2.2, -0.025, 0.025)); pivot.add(boxMesh(M.carGlass, 0.14, 0.76, 1.15, 2.0, -0.03, 0.03)); pivot.add(mesh(rbox(0.12, 0.025, 0.05, 0.01, 1), M.chrome, 0.8, 1.02, -0.05)); scene.add(pivot);
+  const pane = [dirtyGlass(3, [[0.62, 0.6, 1.5, 0.05, 0]], 0.43), dirtyGlass(5, [[0.35, 0.5, 0.85, -0.1, 0], [0.62, 0.46, 0.82, 0.14, 12]]), dirtyGlass(6, [[0.32, 0.6, 2.3, -0.12, 0], [0.72, 0.56, 2.2, 0.1, 16]], 0.36)];
+  for (const [gw, x, z, r] of [[1.06, 6.44, z1 - 0.04, 0], [2.3, x0 + 0.04, 18.6, PI / 2], [2.3, x1 - 0.04, 18.6, PI / 2], [1.0, x0 + 0.52, z0 + 0.04, 0]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(gw, 1.16), pane[gw > 2 ? 1 : 0]); g.position.set(x, 1.63, z); g.rotation.y = r; g.renderOrder = 3; g.userData.noAO = true; scene.add(g); }
+  const pivot = new THREE.Group(); pivot.position.set(6.97, 0, z0 + 0.04); for (const [a, c, y0, y1] of [[0, 0.9, 0.17, 1.15], [0, 0.9, 2.0, 2.2], [0, 0.14, 1.15, 2.0], [0.76, 0.9, 1.15, 2.0]]) pivot.add(boxMesh(M.metalGrey, a, c, y0, y1, -0.025, 0.025)); { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.85), pane[2]); g.position.set(0.45, 1.575, 0); g.renderOrder = 3; g.userData.noAO = true; pivot.add(g); } pivot.add(mesh(rbox(0.12, 0.025, 0.05, 0.01, 1), M.chrome, 0.8, 1.02, -0.05)); scene.add(pivot);
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: 0x220202 })); led.position.set(6.88, 1.28, z0 - 0.02); scene.add(led);
-  P.booth = { pivot, led, lightPos: V(7, 2.1, 18.6), doorPos: V(7.42, 1.1, z0), jumpPos: V(7.45, 1.13, 19.35), pack: null };
+  P.booth = { pivot, led, lightPos: V(7, 2.1, 18.6), doorPos: V(7.42, 1.1, z0), jumpPos: V(7.45, 1.13, 19.35), pack: null }; boothInside({ b, M, scene }, P, { x0, x1, z0, z1 });
   P.booth.tube = new THREE.MeshBasicMaterial({ color: 0x05070a }); const tube = new THREE.Mesh(cyl(0.02, 0.02, 1.1, 8), P.booth.tube); tube.rotation.z = PI / 2; tube.position.set(7, 2.17, 18.6); scene.add(tube);
-  solid(x0 - 0.05, x1 + 0.05, z0 - 0.02, z1 + 0.05, 2.5);
+  solid(x0 - 0.05, x1 + 0.05, z0 - 0.02, z1 + 0.05, 2.5, true);
   const lost = panel(384, 512, (x, w2, h) => { x.fillStyle = '#ded6c0'; x.fillRect(0, 0, w2, h); x.fillStyle = '#1c1a17'; x.textAlign = 'center'; x.font = 'bold 60px "Special Elite", serif'; x.fillText('MISSING', w2 / 2, 72); x.fillStyle = '#4b4740'; x.fillRect(72, 96, 240, 250); x.fillStyle = '#0c0b0a'; x.beginPath(); x.ellipse(192, 200, 50, 66, 0, 0, 7); x.fill(); x.fillRect(118, 268, 148, 78); x.fillStyle = '#1c1a17'; x.font = '26px "Special Elite", serif'; x.fillText('last seen looking', w2 / 2, 396); x.fillText('back.', w2 / 2, 430); weather(x, w2, h, 0.7, 15); });
   const pm = new THREE.MeshStandardMaterial({ map: lost, roughness: 0.9 }); for (const [x, y, z, r] of [[x0 - 0.006, 0.62, 18.2, -PI / 2], [6.4, 0.62, z0 - 0.006, PI]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), pm); m.position.set(x, y + 0.02, z); m.rotation.set(0, r, 0); m.rotation.z = 0.04; scene.add(m); }
 }

@@ -231,13 +231,13 @@ export function woodGrain({ base = '#4a2c18', size = 512, seed = 5, ring = 22 } 
   const img = ctx.createImageData(size, size), d = img.data;
   const hgt = new Float32Array(size * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const w = fbm(x / size * 3, y / size * 3, 3, 4, seed) * 4;
-    const gr = Math.sin((x / size * ring + w) * Math.PI * 2) * 0.5 + 0.5;
-    const pores = fbm(x / size * 256, y / size * 8, 256, 2, seed + 4);
-    const k = 0.7 + Math.pow(gr, 3) * 0.25 + pores * 0.15;
+    // grain runs up the board: long streaks, soft rings that open and close, pores, and slow drifts from red-dark to honey
+    const u = x / size, v = y / size, w = fbm(u * 3, v * 2, 3, 4, seed), st = fbm(u * 64 + w * 5, v * 2, 64, 3, seed + 2), fi = fbm(u * 200, v * 5, 200, 2, seed + 4);
+    const q = (u * ring * 0.42 + w * 1.7 + st * 0.35) % 1, rg = q < 0.82 ? q / 0.82 : (1 - q) / 0.18, pore = Math.max(0, fbm(u * 256, v * 10, 256, 2, seed + 9) - 0.6) * 2.2, dr = fbm(u * 2, v * 2, 2, 3, seed + 6);
+    const t = clamp(0.62 * st + 0.22 * fi + 0.28 * dr + 0.16 * (1 - rg) - 0.12, 0, 1), k = 0.5 + 0.86 * t - pore * 0.5 - 0.13 * Math.pow(rg, 5);
     const i = y * size + x;
-    d[i * 4] = clamp(r * k, 0, 255); d[i * 4 + 1] = clamp(g * k, 0, 255); d[i * 4 + 2] = clamp(b * k, 0, 255); d[i * 4 + 3] = 255;
-    hgt[i] = gr * 0.3 + pores * 0.7;
+    d[i * 4] = clamp(r * k * (1.06 - 0.02 * t), 0, 255); d[i * 4 + 1] = clamp(g * k * (0.84 + 0.24 * t), 0, 255); d[i * 4 + 2] = clamp(b * k * (0.78 + 0.26 * t), 0, 255); d[i * 4 + 3] = 255;
+    hgt[i] = st * 0.45 + fi * 0.35 - pore * 0.7 - Math.pow(rg, 5) * 0.12;
   }
   ctx.putImageData(img, 0, 0);
   return { map: tex(c), normalMap: tex(heightToNormal(hgt, size, size, 1.2), { srgb: false }) };

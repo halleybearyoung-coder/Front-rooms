@@ -2,7 +2,9 @@
 
 A first-person escape room built with three.js. Small horror. Play solo, or co-op over Firebase. (It used to be called The Front Rooms.)
 
-You lean on the wrong wall in your own hallway, fall through it, and wake up on somebody else's couch.
+A game by **Halley Young**, made as Asteroid Works.
+
+You got out of bed to check a noise. It was in the wall. You fall through it, past every place you are about to visit, and wake up on somebody else's couch.
 
 - **Level 1: The Front Room.** A house that is wrong. No monsters.
 - **Level 2: The Parking Lot.** An abandoned lot in the rain, and the first entities: **the Watchers**. Don't stare.
@@ -14,7 +16,7 @@ You lean on the wrong wall in your own hallway, fall through it, and wake up on 
 - **Level 8: The Night Train.** A sleeping car, a dining car, snow outside, **the Passengers** and **the Inspector**. When it whistles twice, sit down.
 - **Level 9: The Theatre.** You are on the bill tonight, with **the Dancers** and **the Leading Man**. The music decides which of them is after you.
 - **Level 1, again.** After Level 9 you wake up on the first couch. It is the same house, and there is one lamp too many in it: **the Host**.
-- **Level 10: Terror, a rEv1sIT.** The last one. The first room again, much bigger, with **Nobody** in it.
+- **Level 10: Terror, a rEv1sIT.** The last one. The first room again, much bigger, with **Terror** in it.
 
 Any level can be picked in the menu; finishing one also leads into the next. Level 1, again, only shows up in the menu once you have got there. (The earlier 3-level prototype is kept in `legacy/`.)
 
@@ -41,7 +43,7 @@ the list; close-ups show the clue they need.
 **Saves.** Solo runs save as you go. The menu shows **CONTINUE** with the level and your time. Finishing a level clears the save.
 
 **Index.** INDEX in the menu lists every entity as a model you can turn, with how it finds you, how to live and what a gun does to it, and plays a short
-teaser for each level: a trailer of about half a minute with its own cuts, a title, and one more thing after the title. Space skips it. Entities stay hidden there, and in the menu, until you have met them.
+teaser for each level: a trailer of about half a minute with its own cuts, a title, and one more thing after the title. Space skips it. Entities stay hidden there, and in the menu, until you have met them. The last one in the list is not a level: it is a teaser for the next game, The Valley Of Fear.
 
 **The gun.** You find a revolver in Level 6. From then on it is yours on every level, also when you go back and replay the old ones, and it lasts until Level 10, where something takes it off you.
 It only works on weak things. The Prizes die, the Barker stops for a moment, and everything on the earlier levels ignores it, or hears it, or sees the flash.
@@ -218,7 +220,7 @@ Seeded: the feeding order.
 
 ## Level 10: terror
 
-- **Nobody** has no face, so it listens. Walking carries a little way and running carries a long way. It walks bent double with its arms hanging, and when it has found you it drops on to all fours and the front of its head comes open.
+- **Terror** has no face, so it listens. Walking carries a little way and running carries a long way. It walks bent double with its arms hanging, and when it has found you it drops on to all fours and the front of its head comes open.
 - It doesn't need doors. It pulls itself out of the walls.
 - Hide in a wardrobe (or under the big table), but not while it can see you, and not in the same one every time.
 - When it has gone the clocks start ticking again. If you can't hear a clock, it hasn't gone.
@@ -257,13 +259,50 @@ Seeded: the feeding order.
 | 8 Train | Another train draws level, full of passengers. One of them copies your torch. |
 | 9 Theatre | When the music stops, a searchlight looks for you. If it finds you, the Leading Man knows where you are. |
 
+## The app
+
+`app/` turns the game into a download for Mac and Windows. It is the same game in its own window: everything it needs is inside, so it plays with no internet, and only co-op and the fastest times go online. People on the app and in a browser can play together.
+
+```bash
+cd app && npm install && node build.mjs
+```
+
+That puts three files in `download/`: a `.dmg` for Macs with an Apple chip, a `.dmg` for Intel Macs, and a `.zip` for Windows. `node build.mjs windows-x64` makes only one (`mac-arm64`, `mac-x64`). It has to be run on a Mac, and it downloads Electron the first time. The app isn't signed by Apple or Microsoft, which costs money every year, so the first time it is opened the computer asks whether you are sure; `READ ME FIRST.txt` in each download says which buttons to press.
+
+- `app/main.js` is the window: it serves the game from inside the app, remembers full screen, and leaves out the browser shortcuts that get in the way (Ctrl is crouch and W is forwards, and together they close a browser tab).
+- `app/build.mjs` copies the game and swaps the online copies of three.js, Firebase and the fonts for the ones in the app. Nothing in the game itself changes for it, apart from two extra buttons.
+
+## Terror is in the others too
+
+Terror belongs to Level 10, but it has been in the other nine all along (`js/game/there.js`). Every couple of minutes it stands somewhere you have no reason to look, for a few seconds. It can't hurt you and it never comes closer. The place goes quiet while you are looking at it, and when it has gone a clock ticks three times. It never turns up where you are already looking, unless it is walking past, and only you see yours.
+
+| Level | Where |
+| --- | --- |
+| 1 House | Bent down outside the front window, looking in. At the top of the stairs, on all fours. |
+| 2 Parking lot | On the roof of the store. Behind the fence. |
+| 3 Motel | It comes out of one wall of the corridor and goes into the other. In the car park, looking in at the lobby. |
+| 4 Mall | Leaning over the rail upstairs. Going up the escalator that isn't switched on. |
+| 5 Aquarium | On the bottom of the big tank. On top of the glass tunnel, over your head. |
+| 6 Pier | On the carousel with the horses. In a car of the big wheel. |
+| 7 Cannery | On the roof, against the moon. On the ceiling of the hall. |
+| 8 Train | Outside in the snow, keeping up with the train. It is only walking. |
+| 9 Theatre | In one of the boxes. Up in the balcony, with the painted audience. |
+
+In "Level 1, again" the windows are bricked up, so it is only ever on the stairs. The index keeps count of the levels you have caught it on. To see one now: `?debug`, then `dbg.game.there.show('window')` in the console (the names are in the file).
+
 ## Graphics
 
-- Every texture is procedural: damask wallpaper, carpet, hardwood, brick, popcorn ceiling, upholstery and siding, each with a
+- Every texture in the game is procedural: damask wallpaper, carpet, hardwood, brick, popcorn ceiling, upholstery and siding, each with a
   normal map, plus world-space grime so tiling never shows.
+- Walls age (`addGrime` in `js/gfx/shaders.js`): damp climbing from the floor with a tide line, smoke under the ceiling, two colours drifting into each other, runs, mould, cracks,
+  and paint that has peeled back to laths, bricks or blocks. Each level has its own colours for it (`ageFor`). Chromebook mode keeps the gradients and drops the fine detail.
+- The opening falls past the real levels: `assets/fall/` holds a picture of each place and how far away every part of it was, which `js/intro/noclip.js` turns back into something solid.
+  They are taken in the game (72 degree view, 288x180 depth). If a level's look changes a lot, they need taking again.
+- You: an ordinary person in a winter coat, striped pyjama bottoms and boots. The coat, hands and sleeves get worse level by level (`js/gfx/you.js`), from clean to torn, bloody and, on Level 10, black-handed. Your face is never shown.
 - ACES tone mapping, PCF soft shadows (moonlight, a lamp whose shade throws light pools, fireplace embers, ceiling fixtures,
   and a flashlight with a lens cookie), GTAO ambient occlusion, bloom, FXAA, and a VHS/film pass (grain, chromatic
   aberration, tracking noise, vignette, split-tone grade).
+- Light bounces (`js/gfx/bounce.js`): where a strong light lands, a soft one the colour of that surface comes back off it, so a red carpet warms the wall beside it. Bright lamps also pull a thin streak across the lens. Both are on from Medium up.
 - One environment probe per room gives each room bounce light and reflections that match its own lighting.
 - Ray-marched volumetric moonbeams through the window panes, dust motes that glint in beams, a mirror (real reflection), a CRT screen shader,
   animated embers, flickering lights, swaying curtains.
@@ -282,12 +321,12 @@ Seeded: the feeding order.
 - The night train: stained glass, buttoned leather and lamplight inside, moving snow, pines and northern lights outside, tunnels with working lamps, and four carriages coupled together that sway over the joints in the rail.
 - The theatre: red velvet that hangs and opens as cloth, gold plaster, a chandelier, a painted audience, scenery that changes by itself on its ropes, limelights with real beams, and china dancers that break into pieces.
 - Level 10: the same room four times over (as it was, too low, upside down and three and a half times too big), wallpaper that stretches over a face and tears, and a creature with one continuous skin over a skeleton, whose hands and feet are planted on the floor and walls as it moves.
-- Occlusion culling: anything outside the view, or completely behind walls, isn't drawn (`js/gfx/cull.js`). Its shadow still is. Far-away coral, horses and dolls use simpler models.
+- Occlusion culling: anything outside the view, or completely behind walls, isn't drawn (`js/gfx/cull.js`). Its shadow still is. **Any wall you can see through (glass, a hatch, a half-open shutter) must be marked `clear` or `glass`**, or what is behind it disappears. Far-away coral, horses and dolls use simpler models.
 - Every level is checked for pieces that float, gaps, and faces that flicker because they lie in the same place (`js/fit.js`).
 - Sparks are drawn as streaks that cool from white to red.
 - Light scatters in the air: lamps and torches make volumetric halos on MEDIUM and up.
-- Everywhere: contact-hardening soft shadows, fine surface wear close up, a colour grade per level, light motion blur, multisampled edges, planar reflections on polished floors, a gloved hand holding the torch, raindrops on the lens outdoors, halation and a light
-  sharpen in the film pass, and hooded raincoat characters with a walk cycle in co-op.
+- Everywhere: contact-hardening soft shadows, fine surface wear close up, a colour grade per level, light motion blur, multisampled edges, planar reflections on polished floors, your own hand holding the torch, raindrops on the lens outdoors, halation and a light
+  sharpen in the film pass, and in co-op everybody wears the same coat, with their own colour of tape round one arm.
 - Cutscenes: falling through the wall and waking on the couch, TV push-in, the thirteen chimes, power-on,
   the phone call, and the ending; in Level 2 the arrival, the lamps coming back, the gate, the fence, being caught, and the drive out; in Level 3 the motel in the rain, the linen closet, the pool draining, being caught, and checking out; in Level 4 the way in through the roof, the first one moving, the lights coming back, the shutter, being sold, and closing time; in Level 5 the way in, the case opening, the eye, being caught, and the dive; in Level 6 the pier at night, the dolls waking, the lights coming on, the wheel, both deaths, and the ride out; in Level 7 the quay, the line starting, Mr Marrow, his end, and the tide; in Level 8 waking in the berth, meeting the Inspector, leaving him behind, being punched, and the last stop; in Level 9 the way in, the curtain going up, the spotlight, the iron, both encores, and the last door. They use camera paths, depth of field, a letterbox, eyelid blinks, and subtitles.
 - Batched static geometry keeps draw calls low. Graphics presets are XLOW / LOW / MEDIUM / HIGH / ULTRA (menu or pause).
@@ -340,13 +379,15 @@ npx firebase-tools deploy --only hosting,database
 - `js/train/`: everything on the night train: materials, the carriages and the engine, the Passenger and Inspector (`inspector.js`) models, lighting, snow and tunnels
 - `js/theatre/`: everything in the theatre: materials and curtains, layout, the Dancer (`dancer.js`) and Leading Man (`actor.js`) models, masks (`cast.js`), lighting, audience and scenery
 - `js/home/`: the Host model, for Level 1, again
-- `js/terror/`: everything in Level 10: the rooms, lighting, the Nobody model and its head (`head.js`; put `?leech` on the address for the other face), and the wall it comes through
-- `js/intro/noclip.js`: the opening, where you fall through the wall
+- `js/terror/`: everything in Level 10: the rooms, lighting, Terror's model (`nobody.js`, its name while it was being made) and its head (`head.js`; put `?leech` on the address for the other face), and the wall it comes through
+- `js/intro/noclip.js`, `js/intro/well.js`, `assets/fall/`: the opening. Your hand goes into the wall, something pulls, and you fall down a stairwell that never ends, past every place you are about to visit
+- `js/valley/`: the teaser for the next game, **The Valley Of Fear** (`land.js` the valley, `sets.js` the road, the field, the street and the hill, `teaser.js` the film). It plays after the credits of Level 10, and from the bottom of the levels list in the index
 - `js/codex.js`, `js/teasers.js`: the index and the level teasers
-- `js/gfx/air.js`, `js/gfx/hand.js`: light scattering in the air, and the gloved hands
+- `js/gfx/air.js`, `js/gfx/bounce.js`, `js/gfx/hand.js`: light scattering in the air, light coming back off what it lands on, and the hand with the torch
+- `js/gfx/you.js`, `js/game/body.js`: your hands and sleeves, and the whole of you (looking down, falling, and as other players see you)
 - `js/gfx/bake.js`, `js/gfx/streaks.js`, `js/gfx/flesh.js`: textures painted pixel by pixel, sparks, and teeth, eyes, hair and hands for the monsters. `js/gfx/rig.js` makes skin, bones and joints for all of them, and draws them more simply when they are far off
 - `js/dev.js`: the dev panel
 - `js/debug.js`, `js/fit.js`: console helpers and the shape checker, only loaded with `?debug`
 - `js/safety.js`: saves, freeing memory, recovering from a lost GPU, easing off the resolution
-- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `fightlevel.js` (shared by Levels 8 and 9), `level1.js` to `level10.js`, `home.js` (Level 1, again), `watchers.js`, `keeper.js`, `dummies.js`, `diver.js`, `prizes.js`, `crew.js`, `riders.js`, `heart.js`, `banter.js` and `troupe.js` (how the entities behave), `nobody.js` (how the last one hunts), `last.js` and `up.js` (its scares, and how Level 10 starts and ends), `jump.js` (everybody else's jumpscares), `spine.js` (what happens to you after one), `mob.js` (finding the way and seeing, for crowds), `gloom.js`, `moved.js`, `extra.js`, `habit.js`, `met.js` and `mic.js` (see Making it worse), `gun.js`, `knife.js`, `voice.js` (speech), `dread.js` (one scare for each level), `foley.js` (steps, doors, knocks), `cries.js` (screams), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
+- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `fightlevel.js` (shared by Levels 8 and 9), `level1.js` to `level10.js`, `home.js` (Level 1, again), `watchers.js`, `keeper.js`, `dummies.js`, `diver.js`, `prizes.js`, `crew.js`, `riders.js`, `heart.js`, `banter.js` and `troupe.js` (how the entities behave), `nobody.js` (how the last one hunts), `last.js` and `up.js` (its scares, and how Level 10 starts and ends), `credits.js` (who made it), `jump.js` (everybody else's jumpscares), `spine.js` (what happens to you after one), `mob.js` (finding the way and seeing, for crowds), `gloom.js`, `moved.js`, `extra.js`, `habit.js`, `met.js` and `mic.js` (see Making it worse), `gun.js`, `knife.js`, `voice.js` (speech), `dread.js` (one scare for each level), `there.js` (Terror, everywhere else), `foley.js` (steps, doors, knocks), `cries.js` (screams), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
 - `js/net.js`, `js/firebase-config.js`: Firebase rooms and sync

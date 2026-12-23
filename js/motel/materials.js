@@ -39,8 +39,8 @@ export async function makeMotelMaterials(M0, LM, ru, progress = () => {}) {
   M.pool = poolUniforms(); M.wet = LM.wet;
   await step('patterned carpet', () => { const c = MT.motifCarpet(); M.hallCarpet = std({ map: c.map, normalMap: c.normalMap, normalScale: n2(0.9), roughness: 0.97 }, 1 / 1.4, { amount: 0.5, stains: 0.7, floorDark: 0, scale: 0.4, seed: 4 }); });
   await step('fan wallpaper', () => {
-    const a = MT.fanPaper(); M.hallPaper = std({ map: a.map, normalMap: a.normalMap, normalScale: n2(0.55), roughness: 0.7 }, 1 / 0.9, { amount: 0.42, stains: 0.6, floorDark: 0.3, ceiling: 2.7, seed: 3 });
-    const b = MT.fanPaper({ base: '#8d6a4c', fan: '#9a7656', line: '#6d4a30', seed: 8 }); M.roomPaper = std({ map: b.map, normalMap: b.normalMap, normalScale: n2(0.4), roughness: 0.85 }, 1 / 1.1, { amount: 0.45, stains: 0.7, floorDark: 0.35, seed: 6 });
+    const a = MT.fanPaper(); M.hallPaper = std({ map: a.map, normalMap: a.normalMap, normalScale: n2(0.55), roughness: 0.7 }, 1 / 0.9, { amount: 0.42, stains: 0.6, floorDark: 0.3, ceiling: 2.7, seed: 3, peel: 0.88 });
+    const b = MT.fanPaper({ base: '#8d6a4c', fan: '#9a7656', line: '#6d4a30', seed: 8 }); M.roomPaper = std({ map: b.map, normalMap: b.normalMap, normalScale: n2(0.4), roughness: 0.85 }, 1 / 1.1, { amount: 0.45, stains: 0.7, floorDark: 0.35, seed: 6, peel: 0.92 });
   });
   await step('tiles', () => {
     const k = MT.ceramic({ n: 4, cols: ['#d9d2bd', '#171a1c'], grout: '#3a382f', vary: 0.08, gap: 0.008, seed: 3, rough: [0.1, 0.7] }); M.checker = std({ map: k.map, normalMap: k.normalMap, normalScale: n2(0.25), roughnessMap: k.roughnessMap, roughness: 1 }, 1 / 1.6, { amount: 0.35, stains: 0.4, floorDark: 0, scale: 0.5, seed: 8 });
