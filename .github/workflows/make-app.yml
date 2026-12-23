@@ -33,7 +33,7 @@ jobs:
             hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/$f" "The-Abandoned-$f.dmg" > /dev/null
             codesign --verify --deep --strict "$RUNNER_TEMP/$f/The Abandoned.app"
             lipo -archs "$RUNNER_TEMP/$f/The Abandoned.app/Contents/MacOS/The Abandoned"
-            hdiutil detach "$RUNNER_TEMP/$f" > /dev/null
+            hdiutil detach "$RUNNER_TEMP/$f" > /dev/null || { sleep 5; hdiutil detach -force "$RUNNER_TEMP/$f" > /dev/null; } # sometimes still busy
           done
       - name: Put them online
         env:

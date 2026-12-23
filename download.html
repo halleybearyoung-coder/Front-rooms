@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Download The Abandoned</title>
+  <meta name="description" content="The Abandoned, a horror escape room in ten levels by Halley Young. Free for Mac and Windows." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    html { background: #050505; }
+    body { min-height: 100vh; padding: 7vh 6vw 6vh; font: 22px/1.35 'VT323', monospace; color: #d8cfb4; background: linear-gradient(90deg, rgba(4,4,5,.94) 0%, rgba(4,4,5,.8) 45%, rgba(4,4,5,.35) 100%), url(assets/fall/8.jpg) 60% 50% / cover fixed no-repeat; }
+    main { max-width: 640px; }
+    h1 { font: 400 clamp(40px, 9vw, 66px)/.95 'IM Fell English', serif; letter-spacing: .06em; color: #efe5c8; text-shadow: 0 0 24px rgba(255,210,140,.2); }
+    .tag { margin: 12px 0 30px; font: italic 23px/1.3 'IM Fell English', serif; color: #b5a988; }
+    .get { display: flex; flex-direction: column; gap: 10px; }
+    a { color: #efe5c8; }
+    .get a { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 18px; font-size: 25px; letter-spacing: 1px; text-decoration: none; color: #efe6cc; background: rgba(20,17,13,.8); border: 1px solid rgba(201,185,138,.45); }
+    .get a span { font-size: 18px; color: #a0957a; letter-spacing: 0; text-align: right; white-space: nowrap; }
+    .get a:hover, .get a:focus-visible { background: rgba(110,80,40,.8); outline: none; border-color: #e0c88a; }
+    .get a.you { order: -1; padding: 16px 18px; font-size: 30px; border-color: #e0c88a; background: rgba(80,58,30,.8); }
+    .get a.you span { color: #d9c08c; }
+    .note { margin-top: 12px; font-size: 19px; color: #a0957a; }
+    h2 { margin: 34px 0 8px; font: 400 27px 'IM Fell English', serif; color: #efe5c8; }
+    ol { padding-left: 1.3em; } li { margin: 3px 0; } b { font-weight: 400; color: #ffcc66; }
+    .hidden { display: none; } #none { margin: 0 0 18px; color: #d8cfb4; }
+    @media (max-width: 460px) { .get a { padding: 10px 12px; font-size: 21px; letter-spacing: 0; } .get a.you { padding: 14px 12px; font-size: 24px; } .get a span, .get a.you span { font-size: 16px; } }
+    footer { margin-top: 38px; font-size: 19px; color: #a0957a; } footer p + p { margin-top: 6px; } .warn { color: #c98468; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>THE ABANDONED</h1>
+    <p class="tag">Ten places. Something is in all of them. A game by Halley Young.</p>
+    <p class="note hidden" id="none">The app is only for Mac and Windows. On a Chromebook, or anything else with a keyboard and mouse, <a href="./">play it in the browser</a>. It is the same game.</p>
+    <nav class="get">
+      <!-- the newest release of the app: .github/workflows/app.yml makes one every time the game changes -->
+      <a id="win" href="https://github.com/halleybearyoung-coder/Front-rooms/releases/latest/download/The-Abandoned-Windows.zip">WINDOWS <span>.zip · about 150 MB</span></a>
+      <a id="arm" href="https://github.com/halleybearyoung-coder/Front-rooms/releases/latest/download/The-Abandoned-Mac-Apple-chip.dmg">MAC, APPLE CHIP <span>.dmg · about 120 MB</span></a>
+      <a id="x64" href="https://github.com/halleybearyoung-coder/Front-rooms/releases/latest/download/The-Abandoned-Mac-Intel.dmg">MAC, INTEL <span>.dmg · about 130 MB</span></a>
+    </nav>
+    <p class="note hidden" id="which">Not sure which Mac you have? Open the Apple menu, then About This Mac. If it says Chip, get Apple chip. If it says Processor, get Intel.</p>
+
+    <section id="how-win">
+      <h2>The first time you open it on Windows</h2>
+      <ol>
+        <li>Right-click the zip and pick <b>Extract All</b>.</li>
+        <li>Open the folder called The Abandoned and run <b>The Abandoned.exe</b>.</li>
+        <li>If Windows says it protected your PC, press <b>More info</b>, then <b>Run anyway</b>.</li>
+      </ol>
+    </section>
+    <section id="how-mac">
+      <h2>The first time you open it on a Mac</h2>
+      <ol>
+        <li>Open the download and drag The Abandoned on to <b>Applications</b>.</li>
+        <li>Open it from Applications. Your Mac says it can't check who made it. Press <b>Done</b>.</li>
+        <li>Open System Settings, then <b>Privacy &amp; Security</b>. Scroll down to The Abandoned and press <b>Open Anyway</b>.</li>
+      </ol>
+    </section>
+    <p class="note">You only do this once. It happens because the game isn't signed with Apple or Microsoft, which costs money every year.</p>
+
+    <footer>
+      <p>It plays with no internet. Only co-op and the fastest times go online, and people on the app and in a browser can play together.</p>
+      <p class="warn">Loud noises, flashing lights and gore.</p>
+      <p><a href="./">Play it in the browser instead</a></p>
+    </footer>
+  </main>
+  <script>
+    // put the right one first. Browsers don't all say which kind of Mac it is: when this one doesn't, show how to find out
+    (async function () {
+      var $ = function (i) { return document.getElementById(i); }, ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1;
+      var win = /Windows NT/.test(ua), mac = /Macintosh/.test(ua) && !touch, pick = win ? 'win' : null;
+      if (mac) {
+        var arch = ''; try { arch = (await navigator.userAgentData.getHighEntropyValues(['architecture'])).architecture; } catch (e) { /* Safari and Firefox don't have this */ }
+        if (!arch) try { var gl = document.createElement('canvas').getContext('webgl'), x = gl.getExtension('WEBGL_debug_renderer_info'), r = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); arch = /Apple M\d/.test(r) ? 'arm' : /Intel|AMD|Radeon/.test(r) ? 'x86' : ''; } catch (e) { /* no 3D here */ }
+        pick = arch === 'x86' ? 'x64' : 'arm'; if (!arch) $('which').classList.remove('hidden');
+      }
+      if (pick) { $(pick).classList.add('you'); $(win ? 'how-mac' : 'how-win').classList.add('hidden'); } else { $('none').classList.remove('hidden'); $('which').classList.remove('hidden'); }
+    })();
+  </script>
+</body>
+</html>
