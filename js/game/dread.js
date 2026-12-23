@@ -148,6 +148,8 @@ class Mall extends Haunt {
 // 5 ── a hand, slapped flat against the other side of the glass. Then another, further along. It keeps up with you
 class Aqua extends Haunt {
   get first() { return 10; }
+  // between one run of hands and the next there is room in the tunnel for somebody else
+  get busy() { return this.on && !(this.quietT > 0); }
   constructor(...a) {
     // the print of a wet hand: hollow in the palm, broken at the joints, brightest round the edge where the water has been squeezed out. The fingers are too long
     super(...a); const t = canvas(256, 384, (c, w, h) => {

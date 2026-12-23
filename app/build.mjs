@@ -4,7 +4,7 @@ import { packager } from '@electron/packager';
 import { execFileSync as run } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(HERE), OUT = path.join(ROOT, 'download'), B = path.join(HERE, 'build'), SRC = path.join(B, 'src'), G = path.join(SRC, 'game'), ELECTRON = '45.8.2', pkg = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'))), NAME = pkg.productName, MAC = process.platform === 'darwin';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(HERE), OUT = path.join(ROOT, 'download'), B = path.join(HERE, 'build'), SRC = path.join(B, 'src'), G = path.join(SRC, 'game'), ELECTRON = '45.8.2', pkg = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'))), NAME = pkg.productName, MAC = process.platform === 'darwin'; pkg.version = process.env.APP_VERSION || pkg.version; // (GitHub numbers the ones it makes)
 const want = process.argv.slice(2), read = (f) => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); }, swap = (s, a, b) => { if (!s.includes(a)) throw new Error('not found: ' + a); return s.split(a).join(b); };
 
 // ---- 1. the game

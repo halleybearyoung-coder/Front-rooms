@@ -1,69 +1,70 @@
-// Terror (Nobody, in the code). He belongs to Level 10, but he has been in all the others first. A long way off, or behind glass, or up where you had no
-// reason to look, and never for long. He does nothing at all to you. While he is there the place goes quiet, the way it does on Level 10,
-// and when he has gone one clock ticks. No two levels show him the same way, and only you see yours.
+// Terror (Nobody, in the code). He belongs to Level 10, but he has been in all the others first. Most people will never know. He keeps still, he keeps
+// to the dark, there is always something in front of part of him, and he goes as soon as you look straight at him. He does nothing at all to you.
+// While he is there the place is a little quieter than it was, and if you did look at him, one clock ticks when he has gone. No two levels
+// hide him the same way, and only you see yours.
 import * as THREE from 'three';
 import { Nobody } from '../terror/nobody.js';
 import { ROUND, WHEEL } from '../pier/pier.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, E = PI / 2, R = Math.random, r = (a, b) => a + R() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, lerp = (a, b, k) => a + (b - a) * k;
 
-const UP = V(0, 1, 0), BACK = V(0, 0, -1);
+const UP = V(0, 1, 0);
 
 // Each one: ok(p, L): could you be about to see it from where you are, and where does he stand (null: not now). pose(s, dt): what he is
 // doing; it moves s.x s.y s.z. gone(s, k, dt): how he goes, k 0…1, over `out` seconds. glass: the hole you are seeing him through.
 // stare: how long he puts up with being looked at. open: it may start while you are watching. s.S: which side of the place he is on.
 const SHOW = {
   1: [
-    // outside the front window, bent down to look in. If you look back he stands up, until there is no head in the window any more
-    { id: 'window', ok: (p) => p.x < 2.6 && p.z < 2.2 && { x: 0.42, y: -0.42, z: 4.86, yaw: PI }, glass: ['z', 4, -0.6, 1.2, 0.85, 2.3], rim: 0.16, stare: 0.7, out: 3.4, pose: (s) => ({ look: s.eye, twitch: 0.25, tilt: 0.12 * Math.sin(s.t * 0.7), arms: [{ x: 0.98, y: 2.05, z: 4.1, curl: 0.05, spread: 1.4, fx: UP, pn: BACK, w: ss(s.t - 0.4) }, null] }), gone: (s, k, dt) => { if (k > 0.62) s.x += dt * 1.1; return { tall: ss(k * 1.7), tilt: 0.3 * k }; } },
+    // outside the front window, at the very side of it, with one half of his head behind the frame. If you look back there is only the frame
+    { id: 'window', ok: (p) => p.x < 2.6 && p.z < 2.2 && { x: 0.98, y: -0.42, z: 5.0, yaw: PI }, glass: ['z', 4, -0.6, 1.2, 0.85, 2.3], rim: 0.05, stare: 0.4, out: 1.5, pose: (s) => ({ look: s.eye }), gone: (s, k, dt) => { s.x += dt * 0.5 * ss(k * 3); return { look: s.eye }; } },
     // at the top of the stairs, on his hands and feet, facing down them
-    { id: 'stairs', ok: (p) => p.x > 3.2 && p.z > -0.6 && { x: 7.4, y: 2.9, z: -1.7, yaw: 0 }, rim: 0.12, stare: 0.9, out: 1.1, clear: true, pose: (s) => ({ crawl: 1, look: s.eye, low: 2.3, twitch: 0.4 }), gone: (s, k, dt) => { s.z -= dt * 1.9; return { crawl: 1, low: 2.3, look: s.eye }; } },
+    { id: 'stairs', ok: (p) => p.x > 3.2 && p.z > -0.6 && { x: 7.4, y: 2.9, z: -1.7, yaw: 0 }, rim: 0.09, stare: 0.5, out: 1.1, clear: true, pose: (s) => ({ crawl: 1, look: s.eye, low: 2.3 }), gone: (s, k, dt) => { s.z -= dt * 1.9; return { crawl: 1, low: 2.3, look: s.eye }; } },
   ],
   2: [
-    // up on the roof of the store, against the sky. He goes down behind the edge of it
-    { id: 'roof', ok: (p, L, s) => p.z > -13 && { x: (s.S = R() < 0.5 ? 1 : -1) * r(9, 14), y: 5.9, z: -22.35, yaw: 0 }, rim: 0.12, stare: 1.5, out: 0.8, clear: true, far: 9, pose: (s, dt) => { s.x -= dt * 0.16 * s.S; return { crawl: 1, look: s.eye, twitch: 0.2 }; }, gone: (s, k, dt) => { s.z -= dt * 2.2; s.y -= dt * 1.7 * k; return { crawl: 1, look: s.eye }; } },
+    // up on the roof of the store, lying along the edge of it like something that has always been part of it. Then it isn't there
+    { id: 'roof', ok: (p, L, s) => p.z > -13 && { x: (s.S = R() < 0.5 ? 1 : -1) * r(9, 14), y: 5.6, z: -22.5, yaw: 0 }, rim: 0.06, stare: 0.8, out: 0.8, clear: true, far: 9, pose: (s) => ({ crawl: 1, look: s.eye }), gone: (s, k, dt) => { s.z -= dt * 2.2; s.y -= dt * 1.7 * k; return { crawl: 1, look: s.eye }; } },
     // on the other side of the fence, where there is nothing. Standing up straight
-    { id: 'fence', ok: (p, L, s) => Math.abs(p.x) < 16 && { x: 23.6 * (s.S = p.x > 0 ? -1 : 1), y: 0, z: clamp(p.z + r(-6, 6), -16, 16), yaw: -E * s.S }, rim: 0.1, stare: 1.3, out: 1.6, clear: true, far: 9, pose: (s) => ({ tall: 1, look: s.eye, tilt: 0.25 * ss(s.t / 4) }), gone: (s, k, dt) => { s.x += dt * 3.2 * s.S * k; return { tall: 1 - k, look: s.eye }; } },
+    { id: 'fence', ok: (p, L, s) => Math.abs(p.x) < 16 && { x: 23.6 * (s.S = p.x > 0 ? -1 : 1), y: 0, z: clamp(p.z + r(-6, 6), -16, 16), yaw: -E * s.S }, rim: 0.07, stare: 0.8, out: 1.6, clear: true, far: 9, pose: (s) => ({ tall: 1, look: s.eye }), gone: (s, k, dt) => { s.x += dt * 3.2 * s.S * k; return { tall: 1 - k, look: s.eye }; } },
   ],
   3: [
-    // he comes out of one wall of the corridor and goes into the other. There is no door in either
-    { id: 'cross', open: true, ok: (p, L, s) => Math.abs(p.x) < 1.35 && p.z < 6 && p.z > -10 && { x: -2.7 * (s.S = R() < 0.5 ? 1 : -1), y: 0, z: Math.max(-21.6, p.z - r(11, 14)), yaw: E * s.S }, rim: 0.07, stare: 9, out: 0.1, far: 10, pose: (s, dt) => { s.x += dt * 1.15 * s.S; if (s.x * s.S > 2.8) s.done = true; return { low: 2.7, look: Math.abs(s.x) < 0.5 ? s.eye : null, turn: 11 }; }, gone: () => ({ low: 2.7 }) },
+    // standing in the wall of the corridor, a long way down it, with half of him out. There is no door there
+    { id: 'wall', ok: (p, L, s) => Math.abs(p.x) < 1.35 && p.z < 6 && p.z > -10 && { x: 1.44 * (s.S = R() < 0.5 ? 1 : -1), y: 0, z: Math.max(-21.6, p.z - r(9.5, 13)), yaw: 0 }, rim: 0.05, stare: 0.9, out: 1.4, far: 9, clear: true, pose: (s) => ({ look: s.eye, tall: 0.4 }), gone: (s, k, dt) => { s.x += dt * 0.5 * s.S * ss(k * 3); return { look: s.eye, tall: 0.4 }; } },
     // in the car park, looking in at the lobby
-    { id: 'lobby', ok: (p) => p.z < 5 && p.z > 0 && { x: p.x > 0 ? -3.45 : 3.45, y: -0.15, z: 9.7, yaw: PI }, glass: ['z', 8, -5, 5, 0.75, 2.45], rim: 0.09, stare: 0.9, out: 2.2, pose: (s) => ({ look: s.eye, twitch: 0.3 }), gone: (s, k, dt) => { s.z += dt * 2.0 * k; return { look: s.eye, tall: k * 0.6 }; } },
+    { id: 'lobby', ok: (p) => p.z < 5 && p.z > 0 && { x: p.x > 0 ? -3.45 : 3.45, y: -0.15, z: 10.2, yaw: PI }, glass: ['z', 8, -5, 5, 0.75, 2.45], rim: 0.08, stare: 0.6, out: 2.2, pose: (s) => ({ look: s.eye }), gone: (s, k, dt) => { s.z += dt * 2.0 * k; return { look: s.eye, tall: k * 0.6 }; } },
   ],
   4: [
     // the floor that is closed: leaning on the rail, with his hands hanging over it
-    { id: 'gallery', ok: (p, L, s) => p.z < 7 && p.z > -34 && { x: 4.3 * (s.S = p.x > 0 ? -1 : 1), y: 4.16, z: clamp(p.z - r(6, 11), -37, 2), yaw: -E * s.S }, rim: 0.2, stare: 1.3, out: 1.3, clear: true, pose: (s) => ({ look: s.eye, tilt: 0.3 * Math.sin(s.t * 0.4), twitch: 0.3 }), gone: (s, k, dt) => { s.x += dt * 1.4 * s.S; return { look: s.eye, tall: k }; } },
-    // going up the escalator. It isn't switched on, and he isn't walking
-    { id: 'escalator', open: true, ok: (p) => p.z > 0.6 && Math.abs(p.x) < 4 && { x: 0, y: 0.35, z: -1.6, yaw: PI }, ride: true, rim: 0.12, stare: 30, out: 0.8, pose: (s, dt) => { s.y += dt * 0.42; s.z -= dt * 0.42 * 1.65; if (s.y > 4.1) s.done = true; return { tall: 1, tilt: 0.0, look: null }; }, gone: () => ({ tall: 1 }) },
+    { id: 'gallery', ok: (p, L, s) => p.z < 7 && p.z > -34 && { x: 4.3 * (s.S = p.x > 0 ? -1 : 1), y: 4.16, z: clamp(p.z - r(6, 11), -37, 2), yaw: -E * s.S }, rim: 0.12, stare: 0.8, out: 1.3, clear: true, pose: (s) => ({ look: s.eye }), gone: (s, k, dt) => { s.x += dt * 1.4 * s.S; return { look: s.eye, tall: k }; } },
+    // at the top of the escalator, back in the dark, where you would be if you had gone up it
+    { id: 'escalator', ok: (p) => p.z > 0.6 && Math.abs(p.x) < 4 && { x: 0.55, y: 4.16, z: -11.2, yaw: 0 }, rim: 0.03, stare: 0.9, out: 1.4, clear: true, far: 9, pose: (s) => ({ look: s.eye, tall: 0.3 }), gone: (s, k, dt) => { s.z -= dt * 1.2 * k; return { look: s.eye, tall: 0.3 }; } },
   ],
   5: [
     // in the big tank, on the bottom, on foot. The fish go round him. Then he walks back into the part you can't see to the end of
-    { id: 'tank', ok: (p, L, s) => p.z < -15 && Math.abs(p.x) < 9 && { x: clamp(-p.x * 0.6 + r(-2, 2), -5, 5), y: 0.05, z: -34.0, yaw: 0 }, glass: ['z', -29, -7.5, 7.5, 0.7, 6.3], rim: 0.14, stare: 1.6, out: 3.2, far: 5.2, pose: (s) => ({ tall: 0.55 + 0.15 * Math.sin(s.t * 0.5), look: s.eye, lean: 0.05 * Math.sin(s.t * 0.8) }), gone: (s, k, dt) => { s.z -= dt * 2.6; s.yaw = lerp(s.yaw, PI, Math.min(1, dt * 3)); return { tall: 0.5 }; } },
-    // on top of the glass tunnel, on his hands and feet, going along it over your head
-    { id: 'tunnel', ok: (p, L, s) => p.x < -10.8 && p.x > -13.2 && p.z < 1.5 && p.z > -9.5 && { x: -12, y: 2.38, z: p.z - 6.0, yaw: 0 }, rim: 0.16, stare: 1.6, out: 2.2, clear: true, near: 1.2, pose: (s, dt) => { s.z += dt * 0.22; return { crawl: 1, look: s.eye, twitch: 0.15 }; }, gone: (s, k, dt) => { s.x += dt * 2.6 * ss(k * 3); s.y -= dt * 0.5 * k; s.yaw = lerp(s.yaw, E, Math.min(1, dt * 4)); return { crawl: 1 }; } },
+    { id: 'tank', ok: (p, L, s) => p.z < -15 && Math.abs(p.x) < 9 && { x: clamp(-p.x * 0.6 + r(-2, 2), -5, 5), y: 0.05, z: -34.0, yaw: 0 }, glass: ['z', -29, -7.5, 7.5, 0.7, 6.3], rim: 0.09, stare: 1.0, out: 3.2, far: 5.2, pose: (s) => ({ tall: 0.55, look: s.eye, lean: 0.05 * Math.sin(s.t * 0.8) }), gone: (s, k, dt) => { s.z -= dt * 2.6; s.yaw = lerp(s.yaw, PI, Math.min(1, dt * 3)); return { tall: 0.5 }; } },
+    // beside the glass tunnel, out in the weed, leaning over when it leans. He is about as thick as a stem of it
+    { id: 'tunnel', ok: (p, L, s) => p.x < -10.8 && p.x > -13.2 && p.z < 1.5 && p.z > -9.5 && { x: -12 + 4.1 * (s.S = R() < 0.5 ? 1 : -1), y: 0.1, z: p.z - 6.6, yaw: -0.5 * s.S }, rim: 0.05, stare: 0.8, out: 2.4, clear: true, near: 2.2, pose: (s) => ({ tall: 0.5, look: s.eye, lean: 0.07 * Math.sin(s.t * 0.7) }), gone: (s, k, dt) => { s.x += dt * 1.5 * s.S * ss(k * 2); s.z -= dt * 0.8 * k; return { tall: 0.5 }; } },
   ],
   6: [
     // on the carousel, standing with the horses. It takes him round behind the middle, and it doesn't bring him back
-    { id: 'round', open: true, ok: (p) => p.z > -11 && p.z < 4 && Math.abs(p.x - ROUND.x) < 7 && { x: ROUND.x, y: 0.34, z: ROUND.z, yaw: 0 }, ride: true, rim: 0.05, stare: 30, out: 0.1, pose: (s, dt) => { const d = Math.atan2(s.eye.x - ROUND.x, s.eye.z - ROUND.z); if (s.a === undefined) s.a = d - 1.25; const G = s.L.P.round; if (s.g0 === undefined) s.g0 = G.rotation.y; s.a += Math.max(dt * 0.16, G.rotation.y - s.g0); s.g0 = G.rotation.y; s.x = ROUND.x + Math.sin(s.a) * 3.7; s.z = ROUND.z + Math.cos(s.a) * 3.7; s.yaw = s.a + E; if (s.a - d > 2.75) s.done = true; return { low: 2.2, look: Math.abs(s.a - d) < 1.3 ? s.eye : null, turn: 3 }; }, gone: () => ({ low: 2.2 }) },
+    { id: 'round', open: true, ok: (p) => p.z > -11 && p.z < 4 && Math.abs(p.x - ROUND.x) < 7 && { x: ROUND.x, y: 0.34, z: ROUND.z, yaw: 0 }, ride: true, rim: 0.02, stare: 30, out: 0.1, pose: (s, dt) => { const d = Math.atan2(s.eye.x - ROUND.x, s.eye.z - ROUND.z); if (s.a === undefined) s.a = d - 1.25; const G = s.L.P.round; if (s.g0 === undefined) s.g0 = G.rotation.y; s.a += Math.max(dt * 0.16, G.rotation.y - s.g0); s.g0 = G.rotation.y; s.x = ROUND.x + Math.sin(s.a) * 3.05; s.z = ROUND.z + Math.cos(s.a) * 3.05; s.yaw = s.a + E; if (s.a - d > 2.75) s.done = true; return { low: 2.2, look: Math.abs(s.a - d) < 1.3 ? s.eye : null, turn: 3 }; }, gone: () => ({ low: 2.2 }) },
     // in one of the cars of the big wheel. The next time you look it is empty
-    { id: 'wheel', ok: (p, L) => { if (p.z > -14 || p.z < -52) return null; let b = -1, q = 9; for (let i = 0; i < WHEEL.n - 1; i++) { const a = car(L, i), y = Math.abs(a[1] - 5.2); if (y < q && a[1] > 2.5) { q = y; b = i; } } return b >= 0 && q < 2.6 ? { x: 0, y: 5, z: WHEEL.z, yaw: 0, i: b } : null; }, ride: true, rim: 0.07, stare: 1.8, out: 0.1, far: 9, pose: (s) => { const [x, y] = car(s.L, s.i); s.x = x; s.y = y + 0.16; s.z = WHEEL.z - 0.3; return { low: 1.7, look: s.eye, twitch: 0.2 }; }, gone: () => ({ low: 1.7 }) },
+    { id: 'wheel', ok: (p, L) => { if (p.z > -14 || p.z < -52) return null; let b = -1, q = 9; for (let i = 0; i < WHEEL.n - 1; i++) { const a = car(L, i), y = Math.abs(a[1] - 5.2); if (y < q && a[1] > 2.5) { q = y; b = i; } } return b >= 0 && q < 2.6 ? { x: 0, y: 5, z: WHEEL.z, yaw: 0, i: b } : null; }, ride: true, rim: 0.05, stare: 1.2, out: 0.1, far: 9, pose: (s) => { const [x, y] = car(s.L, s.i); s.x = x; s.y = y + 0.16; s.z = WHEEL.z - 0.3; return { low: 1.7, look: s.eye }; }, gone: () => ({ low: 1.7 }) },
   ],
   7: [
-    // on the roof of the works, against the sky, going along it the way a cat does
-    { id: 'works', ok: (p, L, s) => p.z > -6 && { x: 9 * (s.S = p.x > 0 ? -1 : 1) + r(-1.5, 1.5), y: 6.98, z: -9.05, yaw: 0 }, rim: 0.1, stare: 1.7, out: 1.2, clear: true, far: 8, pose: (s, dt) => { s.x -= dt * 0.5 * s.S; s.yaw = -E * s.S * 0.75; return { crawl: 1, look: s.eye }; }, gone: (s, k, dt) => { s.z -= dt * 2.6; s.yaw = lerp(s.yaw, PI, Math.min(1, dt * 4)); return { crawl: 1 }; } },
-    // over your head, on the ceiling of the hall, crossing it
-    { id: 'ceiling', open: true, ok: (p, L, s) => p.z < -10 && p.z > -22 && Math.abs(p.x) < 9 && { x: -10.5 * (s.S = R() < 0.5 ? 1 : -1), y: 0, z: -27.8, yaw: E * s.S }, rim: 0.2, stare: 2.4, out: 1.0, clear: true, far: 6, pose: (s, dt) => { s.x += dt * 1.35 * s.S; if (s.x * s.S > 11) s.done = true; return { crawl: 1, ceil: 6.1, look: s.x * s.S > -2 && s.x * s.S < 3 ? s.eye : null }; }, gone: (s, k, dt) => { s.x += dt * 5.5 * s.S; return { crawl: 1, ceil: 6.1, quick: 9 }; } },
+    // on the roof of the works, flat down behind the edge of it, so that there is only the top of a head and a few fingers
+    { id: 'works', ok: (p, L, s) => p.z > -6 && { x: 9 * (s.S = p.x > 0 ? -1 : 1) + r(-1.5, 1.5), y: 6.6, z: -9.5, yaw: 0 }, rim: 0.04, stare: 0.8, out: 1.2, clear: true, far: 8, pose: (s) => ({ crawl: 1, look: s.eye }), gone: (s, k, dt) => { s.z -= dt * 2.6; s.yaw = lerp(s.yaw, PI, Math.min(1, dt * 4)); return { crawl: 1 }; } },
+    // up in the corner of the ceiling of the hall, coming along it a hand at a time
+    { id: 'ceiling', open: true, ok: (p, L, s) => p.z < -10 && p.z > -22 && Math.abs(p.x) < 9 && { x: -10.5 * (s.S = R() < 0.5 ? 1 : -1), y: 0, z: -27.8, yaw: E * s.S }, rim: 0.11, stare: 1.2, out: 1.0, clear: true, far: 6, pose: (s, dt) => { s.x += dt * 0.6 * s.S; if (s.x * s.S > 11) s.done = true; return { crawl: 1, ceil: 6.1, look: s.x * s.S > -2 && s.x * s.S < 3 ? s.eye : null }; }, gone: (s, k, dt) => { s.x += dt * 5.5 * s.S; return { crawl: 1, ceil: 6.1, quick: 9 }; } },
   ],
   8: [
-    // outside, in the snow, beside the train. The train is doing seventy. He is only walking
-    { id: 'run', ok: (p) => p.x > -1.95 && p.x < 1.95 && p.z < 8 && p.z > -26 && { x: -6.4, y: -1.5, z: p.z + 10, yaw: PI }, run: 1.5, rim: 0.16, stare: 1.4, out: 2.6, panes: true, near: 3.4, pose: (s, dt) => { const w = s.eye.z - 2.2; s.z += (w - s.z) * Math.min(1, dt * 0.55) + 0.12 * dt * Math.sin(s.t * 1.3); return { tall: 0.5, look: s.t > 3 ? s.eye : null, turn: 2.2 }; }, gone: (s, k, dt) => { s.z += dt * 15 * k; return { tall: 0.5, look: s.eye, turn: 3 }; } },
+    // outside, in the snow, in among the trees. The train is doing seventy and the trees go past. One of them doesn't
+    { id: 'run', ok: (p) => p.x > -1.95 && p.x < 1.95 && p.z < 8 && p.z > -26 && { x: -14, y: -1.5, z: p.z + 12, yaw: PI }, run: 1.5, rim: 0.05, stare: 1.0, out: 2.6, panes: true, near: 3.4, pose: (s, dt) => { const w = s.eye.z - 4.4; s.z += (w - s.z) * Math.min(1, dt * 0.55) + 0.12 * dt * Math.sin(s.t * 1.3); return { tall: 0.5, look: s.t > 3 ? s.eye : null, turn: 2.2 }; }, gone: (s, k, dt) => { s.z += dt * 15 * k; return { tall: 0.5, look: s.eye, turn: 3 }; } },
   ],
   9: [
     // up in one of the boxes, with his hands over the front of it. Nobody has sold that box for years
-    { id: 'box', ok: (p, L, s) => p.z < 8.5 && p.z > -11 && Math.abs(p.x) < 8 && { x: 8.35 * (s.S = p.x > 0 ? -1 : 1), y: 3.36 + (p.z < -3 ? 3.05 : 0), z: p.z < -3 ? 2.4 : -4.0, yaw: -E * s.S }, rim: 0.1, stare: 1.4, out: 1.5, clear: true, far: 5, pose: (s) => ({ look: s.eye, low: 2.2, tilt: 0.3 * Math.sin(s.t * 0.5), twitch: 0.2 }), gone: (s, k, dt) => { s.x += dt * 0.9 * s.S; return { low: 2.2, look: s.eye }; } },
+    { id: 'box', ok: (p, L, s) => p.z < 8.5 && p.z > -11 && Math.abs(p.x) < 8 && { x: 8.35 * (s.S = p.x > 0 ? -1 : 1), y: 3.36 + (p.z < -3 ? 3.05 : 0), z: p.z < -3 ? 2.4 : -4.0, yaw: -E * s.S }, rim: 0.07, stare: 0.8, out: 1.5, clear: true, far: 5, pose: (s) => ({ look: s.eye, low: 2.2 }), gone: (s, k, dt) => { s.x += dt * 0.9 * s.S; return { low: 2.2, look: s.eye }; } },
     // from the stage, looking out: the audience is painted on board. One of them isn't
-    { id: 'balcony', ok: (p, L, s) => p.z < -11.7 && Math.abs(p.x) < 8 && { x: r(-6, 6), y: 3.36, z: 4.75, yaw: PI }, rim: 0.09, stare: 1.6, out: 1.6, clear: true, far: 9, pose: (s) => ({ tall: 0.35, look: s.eye, tilt: 0.25 * Math.sin(s.t * 0.4), twitch: 0.2 }), gone: (s, k, dt) => { s.y -= dt * 1.6 * k; return { tall: 0, look: s.eye }; } },
+    { id: 'balcony', ok: (p, L, s) => p.z < -11.7 && Math.abs(p.x) < 8 && { x: r(-6, 6), y: 3.36, z: 4.75, yaw: PI }, rim: 0.09, stare: 1.0, out: 1.6, clear: true, far: 9, pose: (s) => ({ tall: 0.2, look: s.eye }), gone: (s, k, dt) => { s.y -= dt * 1.6 * k; return { tall: 0, look: s.eye }; } },
   ],
 };
 SHOW[9.5] = [SHOW[1][1]]; // Level 1, again: the windows are bricked up, but the stairs are still there
@@ -105,17 +106,18 @@ export class There {
   update(dt, live, calm) {
     if (!this.m || !this.L) return; const g = this.g, p = g.player.pos;
     if (!this.s) {
-      if (!live || !calm || g.dread.h?.on || g.dread.h?.hq > 0 || (this.wait -= dt) > 0) return; g.gfx.camera.updateMatrixWorld(); const all = SHOW[this.no].filter((d) => d !== this.last || SHOW[this.no].length === 1), D = all[(R() * all.length) | 0], s = { S: 1, L: this.L, eye: this.eye }, q = D.ok(p, this.L, s); this.wait = 1.5; this.last = SHOW[this.no].length > 1 && R() < 0.3 ? null : this.last; if (!q) return;
+      const h = g.dread.h; if (!live || !calm || (h && (h.busy ?? h.on)) || h?.hq > 0 || (this.wait -= dt) > 0) return; g.gfx.camera.updateMatrixWorld(); const all = SHOW[this.no].filter((d) => d !== this.last || SHOW[this.no].length === 1), D = all[(R() * all.length) | 0], s = { S: 1, L: this.L, eye: this.eye }, q = D.ok(p, this.L, s); this.wait = 1.5; this.last = SHOW[this.no].length > 1 && R() < 0.3 ? null : this.last; if (!q) return;
       Object.assign(s, q); if (D.far && Math.hypot(s.x - p.x, s.z - p.z) < D.far) return; this.on(D, s); const seen = this.sees(this.head()); if (seen !== !!D.open && seen) { this.off(true); this.wait = 1; } return; // (never appears where you are looking, unless he walks on)
     }
     const D = this.D, s = this.s; s.t += dt; if (!live) { this.off(true); this.wait = r(12, 25); return; } g.gfx.camera.updateMatrixWorld(); this.draw(dt); const h = this.head(), on = this.sees(h), d = h.distanceTo(g.gfx.camera.position);
-    if (on) { s.seen += dt; s.away = 0; g.gfx.camera.getWorldDirection(this.v); const a = this.v.angleTo(h.clone().sub(g.gfx.camera.position)); if (a < 0.16) s.stare += dt; if (!s.quiet && s.seen > 0.12) { s.quiet = true; this.A.duckAll(0.1, 0.35); } } else s.away += dt;
+    if (on) { s.seen += dt; s.away = 0; g.gfx.camera.getWorldDirection(this.v); const a = this.v.angleTo(h.clone().sub(g.gfx.camera.position)); if (a < 0.16) s.stare += dt; if (!s.quiet && s.seen > 0.4) { s.quiet = true; this.A.duckAll(0.5, 1.6); } } else s.away += dt;
     if (s.k > 0) { if ((s.k += dt / D.out) >= 1 || (!on && s.away > 0.4)) this.off(); return; }
     if (s.done || (s.seen > 0.3 && s.away > 0.7) || (!on && (s.t > 32 || (!calm && s.away > 0.3)))) return this.off();
     if (s.stare > D.stare || s.seen > 7 || (on && d < (D.near || 3.4)) || (on && !calm)) s.k = 0.001;
   }
+  // (saw1: you looked right at him. It doesn't mean you knew)
   off(hard = false) {
-    const s = this.s; this.s = null; this.m.visible = false; this.last = this.D; const saw1 = s.seen > 0.3; if (s.quiet) this.A.duckAll(1, hard ? 0.2 : 1.1);
-    if (saw1 && !hard) { saw(this.no); this.n++; for (let i = 0; i < 3; i++) this.A.hit('tick', { gain: 0.5 - 0.1 * i, rate: 0.55, at: 1.0 + i, rev: 0.6 }); } this.wait = saw1 ? r(75, 130) * (1 + 0.5 * this.n) : r(14, 30);
+    const s = this.s; this.s = null; this.m.visible = false; this.last = this.D; const saw1 = s.stare > 0.3; if (s.quiet) this.A.duckAll(1, hard ? 0.2 : 1.1);
+    if (saw1 && !hard) { saw(this.no); this.n++; for (let i = 0; i < 3; i++) this.A.hit('tick', { gain: 0.5 - 0.1 * i, rate: 0.55, at: 1.0 + i, rev: 0.6 }); } this.wait = saw1 || s.seen > 0.3 ? r(75, 130) * (1 + 0.5 * this.n) : r(14, 30);
   }
 }

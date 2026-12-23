@@ -272,20 +272,22 @@ That puts three files in `download/`: a `.dmg` for Macs with an Apple chip, a `.
 - `app/main.js` is the window: it serves the game from inside the app, remembers full screen, and leaves out the browser shortcuts that get in the way (Ctrl is crouch and W is forwards, and together they close a browser tab).
 - `app/build.mjs` copies the game and swaps the online copies of three.js, Firebase and the fonts for the ones in the app. Nothing in the game itself changes for it, apart from two extra buttons.
 
+The website has its own page for them, `download.html` (the DOWNLOAD THE GAME button in the menu). The files are too big to keep in the repo, so GitHub makes them: every push to `main` that changes the game runs `.github/workflows/app.yml`, which builds all three and publishes them as a new release, and the page always links to the newest one. It takes a few minutes. For a bigger step in the version number, change `version` in `app/package.json`; GitHub fills in the last part.
+
 ## Terror is in the others too
 
-Terror belongs to Level 10, but it has been in the other nine all along (`js/game/there.js`). Every couple of minutes it stands somewhere you have no reason to look, for a few seconds. It can't hurt you and it never comes closer. The place goes quiet while you are looking at it, and when it has gone a clock ticks three times. It never turns up where you are already looking, unless it is walking past, and only you see yours.
+Terror belongs to Level 10, but it has been in the other nine all along (`js/game/there.js`). Every couple of minutes it stands somewhere you have no reason to look, for a few seconds. It can't hurt you and it never comes closer. It is meant to be very hard to spot: it keeps to the dark, stands still and never catches much light. The place goes a little quieter when it is in view, and about a second after you look right at it, it leaves. Only then does a clock tick three times. It never turns up where you are already looking, unless it is walking past, and only you see yours.
 
 | Level | Where |
 | --- | --- |
-| 1 House | Bent down outside the front window, looking in. At the top of the stairs, on all fours. |
+| 1 House | Outside the front window, half behind the edge of it. At the top of the stairs, on all fours. |
 | 2 Parking lot | On the roof of the store. Behind the fence. |
-| 3 Motel | It comes out of one wall of the corridor and goes into the other. In the car park, looking in at the lobby. |
-| 4 Mall | Leaning over the rail upstairs. Going up the escalator that isn't switched on. |
-| 5 Aquarium | On the bottom of the big tank. On top of the glass tunnel, over your head. |
-| 6 Pier | On the carousel with the horses. In a car of the big wheel. |
-| 7 Cannery | On the roof, against the moon. On the ceiling of the hall. |
-| 8 Train | Outside in the snow, keeping up with the train. It is only walking. |
+| 3 Motel | Half out of the corridor wall, further along. In the car park, looking in at the lobby. |
+| 4 Mall | Leaning over the rail upstairs. Back in the dark at the top of the escalator. |
+| 5 Aquarium | On the bottom of the big tank. Beside the glass tunnel, in the weed. |
+| 6 Pier | On the carousel, on the far side of the horses. In a car of the big wheel. |
+| 7 Cannery | Lying behind the edge of the roof. On the ceiling of the hall. |
+| 8 Train | Out among the trees, keeping up with the train. It is only walking. |
 | 9 Theatre | In one of the boxes. Up in the balcony, with the painted audience. |
 
 In "Level 1, again" the windows are bricked up, so it is only ever on the stairs. The index keeps count of the levels you have caught it on. To see one now: `?debug`, then `dbg.game.there.show('window')` in the console (the names are in the file).
