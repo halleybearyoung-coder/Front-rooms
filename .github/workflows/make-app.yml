@@ -1,0 +1,45 @@
+# The work itself. app.yml says when to do it, and on which kind of Mac.
+name: Make the app on one Mac
+
+on:
+  workflow_call:
+    inputs:
+      mac: { type: string, required: true }
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Pick a version
+        run: echo "APP_VERSION=$(node -p "require('./app/package.json').version.split('.').slice(0, 2).join('.')").${{ github.run_number }}" >> "$GITHUB_ENV"
+      - name: Make all three
+        working-directory: app
+        run: |
+          npm ci
+          for k in mac-arm64 mac-x64 windows-x64; do node build.mjs $k || { sleep 10; node build.mjs $k; }; done
+      - name: Check them
+        working-directory: download
+        run: |
+          unzip -tq The-Abandoned-Windows.zip
+          for f in Mac-Apple-chip Mac-Intel; do
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/$f" "The-Abandoned-$f.dmg" > /dev/null
+            codesign --verify --deep --strict "$RUNNER_TEMP/$f/The Abandoned.app"
+            lipo -archs "$RUNNER_TEMP/$f/The Abandoned.app/Contents/MacOS/The Abandoned"
+            hdiutil detach "$RUNNER_TEMP/$f" > /dev/null
+          done
+      - name: Put them online
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a draft until every file is up, so the website never links to half a release
+          gh release delete "v$APP_VERSION" --yes 2> /dev/null || true # left over from a first try that got this far and then failed
+          gh release create "v$APP_VERSION" download/* --draft --target "$GITHUB_SHA" --title "The Abandoned $APP_VERSION" --notes "The Abandoned for Mac and Windows. How to open it the first time: https://asteroid.works/Front-rooms/download.html"
+          gh release edit "v$APP_VERSION" --draft=false --latest

@@ -55,6 +55,7 @@ import { WRITHE } from './gfx/flesh.js';
 import { TEASERS } from './teasers.js';
 import { Net } from './net.js';
 import { saves, freeScene, Governor, guardContext, crashes } from './safety.js';
+import { progress } from './progress.js';
 import { Mic } from './game/mic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,9 +100,10 @@ const LEVELS = {
   10: { name: 'terror · a rEv1sIT', word: 'ten', foot: 'headphones essential · something is watching you', end: 'THE VALLEY OF FEAR', tease: 'something pushed you. it had hands.', joined: 'is on the couch. it is not the same couch', exposure: 1.1, steps: 5, last: 'nobody', cls: Level10, build: (prog) => buildTerrorWorld(gfx, game.W.M, prog) },
 };
 // after Level 9 you wake up on the couch again. It uses the house from Level 1, so it is not a tenth level; it is the first one, later
-const LAST = 10, HOME = 9.5, been = localStorage.getItem('fr_home') === '1', ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, ...(been ? [HOME] : []), 10], tag = (no) => (no === HOME ? 'LEVEL 1 · AGAIN' : `LEVEL ${no}`);
+const LAST = 10, HOME = 9.5, been = localStorage.getItem('fr_home') === '1', ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, ...(been ? [HOME] : []), 10], tag = (no) => (no === HOME ? 'LEVEL 1 · AGAIN' : `LEVEL ${no}`), lower = (no) => (no === HOME ? 'level 1, again,' : `level ${no}`);
 LEVELS[HOME] = { name: 'the front room', word: 'one', foot: 'headphones essential · turn off the lights', end: 'YOU GOT OUT AGAIN', tease: 'one door left. keep the gun. keep the knife.', joined: 'is back on the couch', exposure: 1, steps: 2, last: 'the lamp', cls: Home, build: async () => { const w = stages[1].W; w.scene = stages[1].scene; w.probe = stages[1].probe; w.lights.torchPower = 34; return w; } };
 let pick = +(params.get('level') || localStorage.getItem('fr_level') || 1) || 1; if (!(been && pick === HOME)) pick = Math.max(1, Math.min(LAST, Math.floor(pick)));
+progress.start({ all: DEBUG, save: saves.read(), home: been }); if (!progress.open(pick)) pick = Math.floor(progress.reached); // the levels open in order
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
@@ -209,18 +211,18 @@ async function warmUp() { // compile and draw once behind the loading screen
 
 // ------------------------------------------------------------------ menu
 function choose(no) {
-  pick = no; localStorage.setItem('fr_level', no);
+  if (!progress.open(no)) return; pick = no; localStorage.setItem('fr_level', no);
   for (const n of ALL) $(`lvl${n}`).classList.toggle('sel', n === no);
   $('tagline').innerHTML = `level ${LEVELS[no].word} · <i>${LEVELS[no].name}</i>`;
   $('foot').textContent = LEVELS[no].foot;
-  for (const n of ALL) $(`lvl${n}`).querySelector('.d').textContent = inside(n);
+  for (const n of ALL) $(`lvl${n}`).querySelector('.d').textContent = progress.open(n) ? inside(n) : `finish ${lower(been || n !== LAST ? progress.before(n) : 9)} first`;
   loadBoard();
 }
 // ------------------------------------------------------------------ the index, and the teasers you can watch from it
 const heard = {}; // how many shots each other player has fired
 let codex = null;
 function openIndex(tab, id) {
-  if (!codex) codex = game.codex = new Codex({ game, gfx, audio, levels: LEVELS, watch: playTeaser, play: (no) => { codex.hide(true); choose(no); $('btn-solo').click(); }, close: () => { $('menu').classList.remove('hidden'); choose(pick); } });
+  if (!codex) codex = game.codex = new Codex({ game, gfx, audio, levels: LEVELS, watch: playTeaser, isOpen: (no) => progress.open(no), play: (no) => { if (!progress.open(no)) return; codex.hide(true); choose(no); $('btn-solo').click(); }, close: () => { $('menu').classList.remove('hidden'); choose(pick); } });
   return codex.start(tab, id);
 }
 // what kind of room the player's ears are in, and whether there is a wall between them and a sound
@@ -266,7 +268,7 @@ function setupMenu() {
   const nm = $('name');
   nm.value = localStorage.getItem('fr_name') || '';
   nm.oninput = () => localStorage.setItem('fr_name', nm.value.trim().slice(0, 14));
-  $(`lvl${HOME}`).classList.toggle('hidden', !been); for (const n of ALL) $(`lvl${n}`).onclick = () => choose(n);
+  $(`lvl${HOME}`).classList.toggle('hidden', !been); for (const n of ALL) { const b = $(`lvl${n}`); b.onclick = () => choose(n); if (!progress.open(n)) { b.disabled = true; b.classList.add('locked'); b.querySelector('.t').textContent = 'Locked'; } }
   choose(pick);
   const sv = saves.read(), cont = $('btn-continue');
   if (sv && LEVELS[sv.level]) {
@@ -321,7 +323,7 @@ function setupMenu() {
   $('btn-credits').onclick = () => { $('btn-credits').blur(); audio.init(); rollCredits({ audio }); };
   $('btn-quit').onclick = async () => { saveNow(); if (net.online) await net.leave(); location.href = location.pathname; };
   // the downloaded app (app/) has no browser around it, so it brings its own way out
-  if (window.theApp) { const A = window.theApp, all = (q) => document.querySelectorAll(q), say = (on) => all('.app-full').forEach((b) => { b.textContent = on ? 'WINDOW' : 'FULL SCREEN'; }); all('.app-bar').forEach((b) => b.classList.remove('hidden')); all('.app-full').forEach((b) => { b.onclick = () => { b.blur(); A.full(); }; }); all('.app-exit').forEach((b) => { b.onclick = async () => { saveNow(); if (net.online) await net.leave(); A.quit(); }; }); A.isFull().then(say); A.onFull(say); }
+  if (window.theApp) { $('get-app')?.remove(); const A = window.theApp, all = (q) => document.querySelectorAll(q), say = (on) => all('.app-full').forEach((b) => { b.textContent = on ? 'WINDOW' : 'FULL SCREEN'; }); all('.app-bar').forEach((b) => b.classList.remove('hidden')); all('.app-full').forEach((b) => { b.onclick = () => { b.blur(); A.full(); }; }); all('.app-exit').forEach((b) => { b.onclick = async () => { saveNow(); if (net.online) await net.leave(); A.quit(); }; }); A.isFull().then(say); A.onFull(say); }
   $('btn-again').onclick = async () => { if (net.online) await net.leave(); location.href = location.pathname; };
   $('btn-next').onclick = () => {
     if (game.levelNo === 9 && !net.online) { startGame(Math.floor(Math.random() * 1e9), true, HOME); return; } // home is somewhere you go on your own; together, you go straight on
@@ -565,6 +567,7 @@ async function ending(local) {
   if (no === LAST) { ui.hud(false); await rollCredits({ names, audio }); await valley(); }
   $('end-title').textContent = LEVELS[no].end;
   $('end-sub').textContent = no === HOME ? 'level 1 complete, again' : `level ${no} complete`; if (no === 9 && !DEBUG) try { localStorage.setItem('fr_home', '1'); } catch { /* a private window */ }
+  { const next = progress.done(no, net.online); if (next && !DEBUG) try { localStorage.setItem('fr_level', next); } catch { /* a private window */ } } // the next one is open, and picked when you come back to the menu
   $('end-tease').textContent = LEVELS[no].tease;
   $('end-stats').innerHTML = `TIME ${fmt(elapsed)}<br>HINTS ${game.hints}${no > 1 ? `<br>DEATHS ${level.deaths}` : ''}<br><span style="font-size:18px;color:#8a8068">${escapeHtml(names)}</span>${game.dev ? '<br><span style="font-size:18px;color:#ff8a66">DEV RUN · not on the leaderboard</span>' : ''}`;
   $('btn-next').textContent = no === 9 && !net.online ? 'WAKE UP' : `CONTINUE → LEVEL ${Math.floor(no) + 1}`; $('end-wait').textContent = `Waiting for the host to go on to level ${no + 1}…`;

@@ -18,7 +18,7 @@ You got out of bed to check a noise. It was in the wall. You fall through it, pa
 - **Level 1, again.** After Level 9 you wake up on the first couch. It is the same house, and there is one lamp too many in it: **the Host**.
 - **Level 10: Terror, a rEv1sIT.** The last one. The first room again, much bigger, with **Terror** in it.
 
-Any level can be picked in the menu; finishing one also leads into the next. Level 1, again, only shows up in the menu once you have got there. (The earlier 3-level prototype is kept in `legacy/`.)
+The levels open in order (`js/progress.js`): only Level 1 is open at first, and finishing a level opens the next one. In a friend's room you can play whatever the host has reached. Level 1, again, only shows up in the menu once you have got there. (The earlier 3-level prototype is kept in `legacy/`.)
 
 ## Run it
 
@@ -27,7 +27,7 @@ python3 serve.py
 ```
 
 Then open http://localhost:5318. There's no build step: three.js (r170) and Firebase load from CDNs.
-Add `?level=4` to preselect a level and `?skipintro` to skip the opening cutscene. `?debug` logs Level 1's answers and
+Add `?debug&level=4` to start on any level (without `?debug` it has to be one you have opened) and `?skipintro` to skip the opening cutscene. `?debug` logs Level 1's answers and
 adds the console helpers in `js/debug.js` (`start`, `shot`, `view`, `goto`, `act`, `bench`, `mem`, `__advance`, `__hold`) and the shape checker in `js/fit.js` (`fit`, `report`, `flicker`); debug runs never post to the leaderboard.
 
 **Slow laptop?** Press **CHROMEBOOK MODE** in the menu (or set GRAPHICS to XLOW). It is switched on automatically on ChromeOS.
