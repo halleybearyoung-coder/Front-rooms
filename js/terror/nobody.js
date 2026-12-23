@@ -1,29 +1,16 @@
 // NOBODY. The last one. Tall, starved and nearly black, with skin where a face should be. The body is one continuous skin over a
-// skeleton (no joints to see), and nothing it does is played back from a list: every hand and foot is really put down somewhere and
+// skeleton (no joints to see), the head comes apart (head.js), and nothing it does is played back from a list: every hand and foot is really put down somewhere and
 // stays there until it is lifted, whether it is shuffling along bent double with its arms hanging, galloping on all fours, or dragging
 // itself out of a wall. `clip` is a plane in the world: nothing is drawn behind it, which is how it can be half in a room.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { smin, smax, cap, ell, vn } from '../mall/mannequin.js';
+import { skin, paint, bind, mirror, coarse, smin, smax, cap, ell, vn } from '../gfx/rig.js';
+import { Head } from './head.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k, ss = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, step = (a, b, x) => ss((x - a) / (b - a)), frac = (x) => x - Math.floor(x);
 export const SC = 1.2;
-// ------------------------------------------------------------------ a skin round a shape. Only looks where the surface is, so it can be fine
-export function skin(f, lo, hi, h, B = 10) {
-  const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1), NX = n[0] + 3, NY = n[1] + 3, key = (i, j, k) => (k * NY + j) * NX + i, ids = new Map(), pos = [], nor = [], edges = [], S = B + 1, D = new Float32Array(S * S * S), at = (i, j, k) => (k * S + j) * S + i, far = B * h * 0.87 + h * 1.5, e = h * 0.4, c = new Float32Array(8);
-  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let K = 0; K < n[2]; K += B) for (let J = 0; J < n[1]; J += B) for (let I = 0; I < n[0]; I += B) {
-    if (Math.abs(f(lo[0] + (I + B / 2) * h, lo[1] + (J + B / 2) * h, lo[2] + (K + B / 2) * h)) > far) continue; for (let k = 0; k < S; k++) for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) D[at(i, j, k)] = f(lo[0] + (I + i) * h, lo[1] + (J + j) * h, lo[2] + (K + k) * h);
-    for (let k = 0; k < B; k++) for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
-      let m = 0; for (let q = 0; q < 8; q++) { c[q] = D[at(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))]; if (c[q] < 0) m++; } if (!m || m === 8) continue; let x = 0, y = 0, z = 0, w = 0;
-      for (const [a, b] of E) { if (c[a] < 0 === c[b] < 0) continue; const t = c[a] / (c[a] - c[b]); x += (a & 1) + ((b & 1) - (a & 1)) * t; y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; z += (a >> 2) + ((b >> 2) - (a >> 2)) * t; w++; }
-      x = lo[0] + (I + i + x / w) * h; y = lo[1] + (J + j + y / w) * h; z = lo[2] + (K + k + z / w) * h; let gx, gy, gz, l; for (let q = 0; q < 2; q++) { gx = f(x + e, y, z) - f(x - e, y, z); gy = f(x, y + e, z) - f(x, y - e, z); gz = f(x, y, z + e) - f(x, y, z - e); l = Math.hypot(gx, gy, gz) || 1; if (q) break; const o = clamp(f(x, y, z), -h * 0.5, h * 0.5) / l; x -= gx * o; y -= gy * o; z -= gz * o; } /* and then exactly onto the surface, or it shows as steps */ ids.set(key(I + i, J + j, K + k), pos.length / 3); pos.push(x, y, z); nor.push(gx / l, gy / l, gz / l);
-      const s = c[0] < 0; if (s !== c[1] < 0) edges.push([0, I + i, J + j, K + k, s]); if (s !== c[2] < 0) edges.push([1, I + i, J + j, K + k, s]); if (s !== c[4] < 0) edges.push([2, I + i, J + j, K + k, s]);
-    }
-  }
-  const idx = []; for (const [a, i, j, k, s] of edges) { const q = a === 0 ? [[i, j - 1, k - 1], [i, j, k - 1], [i, j, k], [i, j - 1, k]] : a === 1 ? [[i - 1, j, k - 1], [i - 1, j, k], [i, j, k], [i, j, k - 1]] : [[i - 1, j - 1, k], [i, j - 1, k], [i, j, k], [i - 1, j, k]], v = q.map((p) => ids.get(key(...p))); if (v.includes(undefined)) continue; if (!s) idx.push(v[0], v[2], v[1], v[0], v[3], v[2]); else idx.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
-}
+// what its head does when it stops pretending: 'petals', or 'leech' (put ?leech on the end of the address to meet that one)
+const FACE = typeof location !== 'undefined' && /[?&]leech\b/.test(location.search) ? 'leech' : 'petals';
 // ------------------------------------------------------------------ bones. Everything is measured standing straight with the arms held out a little
 const J = { P: [0, 1.3, 0], S1: [0, 1.47, 0], S2: [0, 1.72, -0.02], S3: [0, 1.98, -0.04], N1: [0, 2.12, -0.02], N2: [0, 2.26, 0], HD: [0, 2.38, 0.015], SH: [0.205, 2.03, -0.02], EL: [0.565, 1.5, -0.03], WR: [0.935, 0.985, 0], HP: [0.095, 1.285, 0], KN: [0.115, 0.675, 0.015], AN: [0.12, 0.085, -0.01] };
 const SPINE = ['P', 'S1', 'S2', 'S3', 'N1', 'N2', 'HD'], CORE = 7, SIDE = 6 + 15, UA = 0, FA = 1, HN = 2, TH = 3, SN = 4, FT = 5, FI = 6, NB = CORE + 2 * SIDE + 2, sb = (s, k) => CORE + (s > 0 ? SIDE : 0) + k, TOE = (s) => CORE + 2 * SIDE + (s > 0 ? 1 : 0);
@@ -38,16 +25,11 @@ const body = (x, y, z) => {
     d = smin(d, ell(x, y, z, [0, 1.3, -0.008], [0.112, 0.072, 0.068]), 0.05); d = smin(d, cap(a, y, z, [0.04, 1.345, 0.04], [0.128, 1.39, -0.005], 0.014, 0.018), 0.022);
     { const zb = y < 1.5 ? -0.072 : y < 1.8 ? lerp(-0.072, -0.128, step(1.5, 1.8, y)) : lerp(-0.128, -0.052, step(1.86, 2.2, y)), r = 0.054, yr = (((y - 1.3) % r) + r) % r - r / 2; if (y < 2.3 && y > 1.355) d = smin(d, ell(x, yr, z, [0, 0, zb + 0.004], [0.0115, 0.019, 0.016]), 0.02); } // every bone of the back
     d = smin(d, cap(a, y, z, [0.062, 1.96, -0.122], [0.112, 1.8, -0.118], 0.013, 0.017), 0.022); d = smin(d, cap(a, y, z, [0.062, 1.96, -0.12], [0.178, 2.03, -0.05], 0.012, 0.014), 0.02); d = smin(d, cap(a, y, z, [0.014, 2.045, 0.045], [0.172, 2.058, 0.006], 0.0105, 0.0125), 0.016); d = smax(d, -ell(a, y, z, [0.075, 2.09, 0.03], [0.055, 0.03, 0.03]), 0.02);
-    d = smin(d, cap(x, y, z, [0, 2.0, -0.034], [0, 2.44, 0.018], 0.041, 0.031), 0.05); d = smin(d, cap(a, y, z, [0.016, 2.05, 0.03], [0.034, 2.4, 0.03], 0.0085, 0.0075), 0.012); d = smin(d, cap(x, y, z, [0, 2.12, 0.022], [0, 2.3, 0.036], 0.011, 0.014), 0.014);
+    d = smin(d, cap(x, y, z, [0, 2.0, -0.034], [0, 2.385, 0.014], 0.041, 0.028), 0.05); d = smin(d, cap(a, y, z, [0.016, 2.05, 0.03], [0.026, 2.385, 0.022], 0.0085, 0.0065), 0.012); d = smin(d, cap(x, y, z, [0, 2.12, 0.022], [0, 2.3, 0.036], 0.011, 0.014), 0.014);
   }
   if (a > 0.1 && y > 0.88) { let q = cap(a, y, z, J.SH, J.EL, 0.032, 0.0185); q = smin(q, ell(a, y, z, [0.21, 2.025, -0.016], [0.036, 0.036, 0.036]), 0.03); q = smin(q, cap(a, y, z, [0.29, 1.905, -0.012], [0.44, 1.685, -0.01], 0.024, 0.019), 0.03); q = smin(q, ell(a, y, z, [0.567, 1.5, -0.036], [0.026, 0.028, 0.03]), 0.018); q = smin(q, cap(a, y, z, J.EL, J.WR, 0.0205, 0.0145), 0.02); q = smin(q, cap(a, y, z, [0.6, 1.452, -0.018], [0.7, 1.31, -0.008], 0.0215, 0.016), 0.03); q = smin(q, cap(a, y, z, [0.62, 1.42, -0.044], [0.9, 1.03, -0.018], 0.006, 0.007), 0.012); d = smin(d, q, 0.045); }
   if (y < 1.42 && a < 0.3) { let q = cap(a, y, z, J.HP, J.KN, 0.05, 0.0265); q = smin(q, cap(a, y, z, [0.1, 1.16, 0.016], [0.112, 0.86, 0.03], 0.034, 0.025), 0.03); q = smin(q, ell(a, y, z, [0.115, 0.675, 0.024], [0.034, 0.042, 0.036]), 0.02); q = smin(q, cap(a, y, z, J.KN, J.AN, 0.028, 0.0165), 0.022); q = smin(q, cap(a, y, z, [0.118, 0.58, -0.022], [0.12, 0.4, -0.024], 0.022, 0.0155), 0.03); q = smin(q, cap(a, y, z, [0.115, 0.62, 0.032], [0.119, 0.12, 0.01], 0.0065, 0.0065), 0.01); d = smin(d, q, 0.04); }
   void L; return d + 0.003 * (vn(x * 34 + 9, y * 7, z * 34) - 0.5) + 0.0012 * (vn(x * 70, y * 40, z * 70) - 0.5);
-};
-const HDL = (x, y, z) => { // the head, neck joint at the origin
-  const a = Math.abs(x); let d = ell(x, y, z, [0, 0.142, -0.012], [0.072, 0.128, 0.094]); d = smin(d, ell(x, y, z, [0, 0.03, 0.036], [0.034, 0.062, 0.042]), 0.075); d = smax(d, z - 0.086 + 3.2 * x * x + 0.9 * (y - 0.12) * (y - 0.12), 0.03); d = smin(d, cap(a, y, z, [0.046, 0.108, 0.046], [0.058, 0.122, 0.0], 0.013, 0.012), 0.028); d = smax(d, -ell(a, y, z, [0.031, 0.128, 0.108], [0.025, 0.02, 0.03]), 0.03); d = smax(d, -ell(a, y, z, [0.062, 0.062, 0.05], [0.02, 0.044, 0.034]), 0.032); d = smax(d, -ell(a, y, z, [0.077, 0.172, 0.036], [0.014, 0.034, 0.03]), 0.022);
-  d = smin(d, cap(x, y, z, [0, -0.1, -0.012], [0, 0.03, 0.0], 0.033, 0.036), 0.035); d = smin(d, cap(a, y, z, [0.024, -0.09, 0.012], [0.042, 0.05, 0.02], 0.0085, 0.009), 0.014);
-  const kx = x, ky = y - 0.085, kz = z + 0.1, r = Math.hypot(kx, ky, kz), th = Math.atan2(ky, kx); return d + 0.0042 * Math.sin(th * 15 + 0.8 * Math.sin(th * 3)) * Math.exp(-((r / 0.075) ** 2)) * step(0.012, 0.03, r) + 0.0009 * (vn(x * 60, y * 34, z * 60) - 0.5); // gathered and tied behind, like the neck of a bag
 };
 const HANDF = (x, y, z) => {
   let d = smin(cap(x, y, z, [0, 0.03, -0.002], [0, -0.03, 0], 0.0145, 0.017), ell(x, y, z, [0.002, -0.075, 0.001], [0.036, 0.055, 0.0125]), 0.022); for (let i = 0; i < 5; i++) { const q = FING[i], p = q.p, r = q.r; if (i < 4) d = smin(d, cap(x, y, z, [x > 0 ? 0.006 : -0.006, -0.02, -0.006], [p[0][0], p[0][1], -0.007], 0.0055, 0.0068), 0.007); let f = cap(x, y, z, p[0], p[1], r * 0.86, r * 0.72); f = smin(f, cap(x, y, z, p[1], p[2], r * 0.74, r * 0.62), 0.003); f = smin(f, cap(x, y, z, p[2], p[3], r * 0.62, r * 0.2), 0.003); for (let k = 0; k < 3; k++) f = smin(f, ell(x, y, z, [p[k][0], p[k][1], p[k][2] - 0.001], [r * 1.02, r * 1.1, r * 1.05]), 0.005); d = smin(d, f, i === 4 ? 0.016 : 0.007); }
@@ -57,32 +39,15 @@ const FOOTF = (x, y, z) => { // ankle at the origin, toes towards +z
   let d = smin(cap(x, y, z, [0, 0.05, 0.002], [0, -0.01, 0], 0.0165, 0.02), ell(x, y, z, [0, -0.05, -0.026], [0.017, 0.024, 0.026]), 0.03); d = smin(d, cap(x, y, z, [0, -0.012, 0.01], [0.004, -0.058, 0.128], 0.02, 0.0165), 0.03); d = smin(d, ell(x, y, z, [0.002, -0.062, 0.128], [0.04, 0.015, 0.03]), 0.026); d = smin(d, ell(Math.abs(x), y, z, [0.018, 0.0, -0.002], [0.012, 0.014, 0.014]), 0.01);
   for (let i = 0; i < 5; i++) { const q = -0.032 + i * 0.0165, l = [0.082, 0.112, 0.118, 0.108, 0.1][i], r = i ? 0.0074 : 0.0105, s = -0.25 + 0.13 * i; d = smin(d, cap(x, y, z, [q * 0.4, -0.022, 0.03], [q, -0.062, 0.138], 0.005, 0.007), 0.01); d = smin(d, cap(x, y, z, [q, -0.066, 0.14], [q + s * 0.03, -0.054, 0.14 + l * 0.5], r, r * 0.9), 0.006); d = smin(d, cap(x, y, z, [q + s * 0.03, -0.054, 0.14 + l * 0.5], [q + s * 0.05, -0.077, 0.14 + l], r * 0.95, r * 0.35), 0.004); } return d;
 };
-// ------------------------------------------------------------------ its colour: soot and old bruises; the blank part is the palest thing on it
+// ------------------------------------------------------------------ its colour: soot and old bruises
 const tone = (x, y, z, k = 1) => { const n = vn(x * 21 + 3, y * 9, z * 21 + 7), m = vn(x * 44, y * 20 + 5, z * 44), v = Math.abs(vn(x * 26 + 11, y * 9, z * 26) - 0.5), b = (0.013 + 0.024 * n * m + 0.008 * n) * k * (0.5 + 0.5 * step(0.01, 0.09, v)); return [b * 1.06, b * 0.93, b * 0.92]; };
-const face = (x, y, z) => { const f = step(-0.03, 0.07, z) * step(-0.02, 0.05, y), n = vn(x * 30 + 2, y * 26, z * 30), m = vn(x * 48, y * 48 + 5, z * 48), v = Math.abs(vn(x * 28 + 4, y * 15, z * 28) - 0.5), a = Math.abs(x), dent = Math.max(Math.exp(-(((a - 0.031) / 0.019) ** 2 + ((y - 0.128) / 0.017) ** 2)), 0.6 * Math.exp(-((x / 0.03) ** 2 + ((y - 0.05) / 0.013) ** 2))), c = lerp(0.028, 0.15 * (0.62 + 0.5 * n) * (0.8 + 0.3 * m), f) * (1 - 0.62 * dent * f) * (0.62 + 0.38 * step(0.005, 0.08, v)); return [c * 1.05, c * 0.94, c * 0.9]; };
-const paint = (g, fn) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(fn(p.getX(i), p.getY(i), p.getZ(i)), i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
-// skin weights: how much each bone has to do with a spot is how close it is, compared with the closest
-function bind(g, list, s = 0.026) {
-  const p = g.attributes.position, n = p.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = []; for (const [b, a, e, r, side] of list) { if (side && side * x < -0.004) continue; q.push([cap(x, y, z, a, e, r, r), b]); } q.sort((a, b) => a[0] - b[0]); let sum = 0; const m = Math.min(4, q.length); for (let k = 0; k < m; k++) { const w = Math.exp(-(q[k][0] - q[0][0]) / s); I[i * 4 + k] = q[k][1]; W[i * 4 + k] = w; sum += w; } for (let k = 0; k < m; k++) W[i * 4 + k] /= sum; }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); return g;
-}
-const mirror = (g) => { const q = g.clone(), p = q.attributes.position, n = q.attributes.normal, ix = q.index.array.slice(); for (let i = 0; i < p.count; i++) { p.setX(i, -p.getX(i)); n.setX(i, -n.getX(i)); } for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } q.setIndex(new THREE.BufferAttribute(ix, 1)); return q; };
 const flip = (v, s) => [v[0] * s, v[1], v[2]], MADE = {};
 function geometry(lite) {
   const id = lite ? 'l' : 'h'; if (MADE[id]) return MADE[id]; const k = lite ? 1.75 : 1, list = [['P', 'S1', 0.07], ['S1', 'S2', 0.07], ['S2', 'S3', 0.11], ['S3', 'N1', 0.06], ['N1', 'N2', 0.034], ['N2', 'HD', 0.031]].map(([a, b, r], i) => [i, J[a], J[b], r]); list[0][1] = [0, 1.24, 0]; list.push([6, J.HD, [0, 2.5, 0.02], 0.03]);
   for (const s of [-1, 1]) list.push([sb(s, UA), flip(J.SH, s), flip(J.EL, s), 0.026, s], [sb(s, FA), flip(J.EL, s), flip(J.WR, s), 0.018, s], [sb(s, TH), flip([0.1, 1.24, 0], s), flip(J.KN, s), 0.038, s], [sb(s, SN), flip(J.KN, s), flip(J.AN, s), 0.022, s]);
   const parts = [bind(paint(skin(body, [-1.0, 0.03, -0.2], [1.0, 2.47, 0.14], 0.0088 * k), tone), list)], h0 = paint(skin(HANDF, [-0.13, -0.46, -0.03], [0.2, 0.04, 0.04], 0.0044 * k), (x, y, z) => tone(x, y, z, y < -0.36 ? 0.35 : 1.15)), f0 = paint(skin(FOOTF, [-0.075, -0.1, -0.085], [0.075, 0.055, 0.275], 0.0052 * k), tone);
   for (const s of [-1, 1]) { const h = s < 0 ? mirror(h0) : h0.clone(), L = [[sb(s, HN), [0, 0.02, 0], [0, -0.1, 0], 0.03]]; FING.forEach((q, i) => { for (let j = 0; j < 3; j++) L.push([sb(s, FI + i * 3 + j), flip(q.p[j], s), flip(q.p[j + 1], s), q.r * 0.7]); }); parts.push(bind(h, L, 0.004)); const f = s < 0 ? mirror(f0) : f0.clone(); parts.push(bind(f, [[sb(s, FT), [0, 0, -0.02], [0, -0.055, 0.12], 0.02], [TOE(s), [0, -0.064, 0.145], [0, -0.064, 0.25], 0.02]], 0.01)); }
-  // the head is not on the skeleton, because it does things to itself
-  const head = paint(skin(HDL, [-0.11, -0.11, -0.15], [0.11, 0.32, 0.13], 0.0056 * k), face), p = head.attributes.position, N = p.count, morph = (fn) => { const d = new Float32Array(N * 3), g = head.clone(), q = g.attributes.position; for (let i = 0; i < N; i++) { const v = fn(p.getX(i), p.getY(i), p.getZ(i)); d.set(v, i * 3); q.setXYZ(i, p.getX(i) + v[0], p.getY(i) + v[1], p.getZ(i) + v[2]); } const a = head.clone(); a.computeVertexNormals(); g.computeVertexNormals(); const n0 = a.attributes.normal, n1 = g.attributes.normal, m = new Float32Array(N * 3); for (let i = 0; i < N; i++) m.set([n1.getX(i) - n0.getX(i), n1.getY(i) - n0.getY(i), n1.getZ(i) - n0.getZ(i)], i * 3); return [d, m]; }, G = (x, w) => Math.exp(-((x / w) ** 2)), fr = (z) => step(0.0, 0.05, z);
-  const M = [
-    // the skin is sucked in where a mouth would be, and pulls everything round it
-    morph((x, y, z) => { const u = x, v = (y - 0.046) * 0.72, r = Math.hypot(u, v), th = Math.atan2(v, u), pit = G(r, 0.023), pull = r * G(r, 0.05) * 0.42, eye = G(Math.hypot(Math.abs(x) - 0.031, y - 0.128), 0.018), f = fr(z), wr = 0.0042 * Math.sin(th * 13) * G(r - 0.042, 0.018); return [-Math.cos(th) * pull * f, -Math.sin(th) * pull * f, f * (-0.074 * pit - 0.022 * eye + wr)]; }),
-    // somebody is pressing out from the inside
-    morph((x, y, z) => { const f = fr(z), a = Math.abs(x), lip = Math.hypot(x / 1.0, (y - 0.044) * 0.8), nose = G(x, 0.0105) * step(0.076, 0.092, y) * (1 - step(0.09, 0.135, y)); return [0, 0, f * (0.03 * nose + 0.013 * G(y - 0.15, 0.011) * (1 - step(0.05, 0.07, a)) + 0.015 * G(lip - 0.026, 0.008) - 0.02 * G(lip, 0.016) - 0.014 * G(Math.hypot(a - 0.031, y - 0.126), 0.014) + 0.012 * G(Math.hypot(x, y + 0.004), 0.017))]; }),
-    // the jaw comes down behind it, and down, and the skin comes too
-    morph((x, y, z) => { const w = (1 - step(0.01, 0.095, y)) * step(-0.07, -0.02, y + 0.02) * step(-0.045, 0.04, z); return [-x * 0.12 * w, -0.085 * w, 0.004 * w]; }),
-  ]; head.morphTargetsRelative = true; head.morphAttributes.position = M.map((m) => new THREE.BufferAttribute(m[0], 3)); head.morphAttributes.normal = M.map((m) => new THREE.BufferAttribute(m[1], 3)); const g = mergeGeometries(parts); g.boundingSphere = new THREE.Sphere(V(0, 1, 0), 3); return (MADE[id] = { body: g, head });
+  const g = mergeGeometries(parts); g.boundingSphere = new THREE.Sphere(V(0, 1, 0), 3); return (MADE[id] = { body: g });
 }
 // wet in places, cracked in others. Whatever is behind the plane isn't there yet
 const PATCH = (U, lit) => (s) => {
@@ -104,15 +69,15 @@ const REST = {}; for (const [k, a, b, f] of [['ua', 'SH', 'EL', 1], ['fa', 'EL',
 const OFF = SPINE.slice(1).map((k, i) => V(...J[k]).sub(V(...J[SPINE[i]])));
 
 export class Nobody {
-  constructor(lite = false) {
+  constructor(lite = false, face = FACE) {
     const G = geometry(lite); this.lite = lite; this.root = new THREE.Group(); this.root.scale.setScalar(SC); this.U = { clip: { value: new THREE.Vector4(0, 0, 0, -1) }, rim: { value: 0.012 } };
     this.bones = Array.from({ length: NB }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.root.add(b); return b; }); const inv = Array.from({ length: NB }, () => new THREE.Matrix4()), rest = (i, p) => inv[i].makeTranslation(-p[0], -p[1], -p[2]); SPINE.forEach((k, i) => rest(i, J[k])); for (const s of [-1, 1]) { rest(sb(s, UA), flip(J.SH, s)); rest(sb(s, FA), flip(J.EL, s)); rest(sb(s, TH), flip(J.HP, s)); rest(sb(s, SN), flip(J.KN, s)); FING.forEach((q, i) => { for (let j = 0; j < 3; j++) rest(sb(s, FI + i * 3 + j), flip(q.p[j], s)); }); rest(TOE(s), [0, -0.064, 0.14]); }
-    this.mesh = new THREE.SkinnedMesh(G.body, hide(this.U, 'b')); this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.headM = new THREE.Mesh(G.head, hide(this.U, 'h')); this.headM.morphTargetInfluences = [0, 0, 0]; this.headM.matrixAutoUpdate = false; for (const m of [this.mesh, this.headM]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; Object.assign(m.userData, { dynamic: true, always: true }); this.root.add(m); }
+    this.mesh = new THREE.SkinnedMesh(G.body, hide(this.U, 'b')); this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); { const m = this.mesh; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; Object.assign(m.userData, { dynamic: true, always: true }); coarse(m); this.root.add(m); } this.head = new Head(this.root, lite, this.U, face);
     this.jp = SPINE.map(() => V()); this.R = SPINE.map(() => new THREE.Matrix4()); this.L = {}; for (const s of [-1, 1]) this.L[s] = { sh: V(), el: V(), wr: V(), hp: V(), kn: V(), an: V(), curl: 0.4, sway: V(), sv: V(), tip: Array.from({ length: 5 }, () => V()), mid: Array.from({ length: 5 }, () => V()), knu: Array.from({ length: 5 }, () => V()) };
     // where each hand and foot is standing: [side, is it a hand]
     this.feet = [[-1, 0, 0], [1, 0, 0.5], [-1, 1, 0.5], [1, 1, 0]].map(([s, hand, off]) => ({ s, hand, off, at: V(), from: V(), to: V(), sw: false, k: 1, lift: 0 })); this.ph = 0; this.b = { c: 0, tall: 0 }; this.hq = new THREE.Quaternion(); this.hv = V(0, 0, 1); this.last = V(0, 0, 0); this.vel = V(); this.fresh = true; this.tw = 0; this.twA = 0; this.twY = 0; this.onPlant = null; this.headPos = V(); this.t = 0;
   }
-  dispose() { for (const m of [this.mesh, this.headM]) m.material.dispose(); }
+  dispose() { this.mesh.material.dispose(); this.head.dispose(); }
   set visible(v) { this.root.visible = v; } get visible() { return this.root.visible; }
   // only what is in front of this plane is there. null: all of it
   clip(q, n) { if (q) this.U.clip.value.set(n.x, n.y, n.z, q.x * n.x + q.y * n.y + q.z * n.z); else this.U.clip.value.set(0, 0, 0, -1); }
@@ -138,7 +103,7 @@ export class Nobody {
     // ---- the head. It keeps looking, whatever the rest is doing, and sometimes it jumps
     this.tw -= dt; if (this.tw <= 0) { this.tw = o.twitch ? 0.05 + Math.random() * 0.5 : 1.4 + Math.random() * 5; const g = o.twitch || 0.45; this.twA = Math.random() < 0.55 ? (Math.random() - 0.5) * 1.5 * g : 0; this.twY = Math.random() < 0.4 ? (Math.random() - 0.5) * 0.7 * g : 0; } this.twa = lerp(this.twa || 0, this.twA, Math.min(1, dt * 26)); this.twy = lerp(this.twy || 0, this.twY, Math.min(1, dt * 26));
     const hd = j[6]; if (o.look) { A.copy(o.look); if (o.ceil) A.y = o.ceil - o.look.y; A.multiplyScalar(k).sub(hd); if (A.lengthSq() < 1e-4) A.copy(F); A.normalize(); const f = A.dot(F); if (f < -0.25) A.addScaledVector(F, -0.25 - f).normalize(); } else A.copy(F).addScaledVector(UP, lerp(-0.28, -0.12, c)).normalize(); A.applyAxisAngle(UP, this.twy); this.hv.lerp(A, this.fresh || o.snap ? 1 : Math.min(1, dt * (o.turn || 7))).normalize();
-    B.copy(UP).addScaledVector(this.hv, -this.hv.y).normalize(); C.crossVectors(B, this.hv); M4.makeBasis(C, B, this.hv); E.set(0, 0, (o.tilt || 0) + this.twa); M4.multiply(M5.makeRotationFromEuler(E)); this.R[6].copy(M4); this.put(6, hd, M4); this.headM.matrix.copy(this.bones[6].matrix); this.headM.matrixWorldNeedsUpdate = true; const I = this.headM.morphTargetInfluences; I[0] = o.maw || 0; I[1] = o.press || 0; I[2] = o.gape || 0; this.headPos.set(0, 0.12, 0.09).applyMatrix4(M4).add(hd).multiplyScalar(SC); if (o.ceil) this.headPos.y = o.ceil - this.headPos.y;
+    B.copy(UP).addScaledVector(this.hv, -this.hv.y).normalize(); C.crossVectors(B, this.hv); M4.makeBasis(C, B, this.hv); E.set(0, 0, (o.tilt || 0) + this.twa); M4.multiply(M5.makeRotationFromEuler(E)); this.R[6].copy(M4); this.put(6, hd, M4); this.head.pose(this.bones[6].matrix, Math.max(o.maw || 0, o.gape || 0), o.press || 0, dt, this.fresh || o.snap || dt < 0.002); this.headPos.set(0, 0.12, 0.09).applyMatrix4(M4).add(hd).multiplyScalar(SC); if (o.ceil) this.headPos.y = o.ceil - this.headPos.y;
     // ---- arms and legs
     for (const s of [-1, 1]) {
       const L = this.L[s], R3 = this.R[3], sd = S; L.sh.set(J.SH[0] * s, J.SH[1] - J.S3[1], J.SH[2] - J.S3[2]); if (c > 0.05) L.sh.y += 0.035 * c * Math.max(0, Math.sin(w + (s > 0 ? 0 : PI))); L.sh.applyMatrix4(R3).add(j[3]); L.hp.set(J.HP[0] * s, J.HP[1] - J.P[1], 0).applyMatrix4(this.R[0]).add(j[0]); const hand = this.feet[s < 0 ? 2 : 3], foot = this.feet[s < 0 ? 0 : 1];
@@ -152,7 +117,7 @@ export class Nobody {
       const lift = foot.lift, heel = lerp(0.0, 0.62, c) + (foot.sw ? lerp(0.35, 0.5, c) * Math.sin(PI * foot.k) : 0), g = V(foot.at.x, 0.085 + lift + 0.13 * Math.sin(heel), foot.at.z).addScaledVector(F, 0.13 * (1 - Math.cos(heel))), kp = V().copy(F).addScaledVector(sd, s * lerp(0.16, 0.85, c)).addScaledVector(UP, lerp(0, 1.7, c)); let fy = yaw + s * lerp(0.1, 0.55, c), hl = heel; if (P) hl = this.pullLeg(P, s, g, kp, F, sd, k, rise, heel);
       this.limb(s, 'th', 'sn', TH, SN, L.hp, g, kp, L.kn, L.an); E.set(hl, fy, 0); M4.makeRotationFromEuler(E); this.put(sb(s, FT), L.an, M4); A.set(0, -0.064, 0.14).applyMatrix4(M4).add(L.an); E.set(hl * 0.12 - 0.1 * lift, fy, 0); M4.makeRotationFromEuler(E); this.put(TOE(s), A, M4);
     }
-    this.mesh.castShadow = this.headM.castShadow = !this.lite && !(P && P.k < 0.232); if (P) { if (P.k < 0.232) this.U.clip.value.set(0, 1, 0, 1e4); else this.clip(P.q, P.n); } // until the paper gives, there is only the shape of it
+    this.mesh.castShadow = this.head.face.castShadow = this.head.skull.castShadow = !this.lite && !(P && P.k < 0.232); if (P) { if (P.k < 0.232) this.U.clip.value.set(0, 1, 0, 1e4); else this.clip(P.q, P.n); } // until the paper gives, there is only the shape of it
     this.fresh = false; this.root.updateMatrixWorld(true);
   }
   put(i, p, R) { const m = this.bones[i].matrix; m.copy(R).setPosition(p); this.bones[i].matrixWorldNeedsUpdate = true; }

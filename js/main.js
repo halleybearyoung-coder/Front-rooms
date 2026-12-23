@@ -239,9 +239,9 @@ async function playTeaser(no) {
   if (net.online || game.mode !== 'index') return; audio.init(); codex.hide(true); const film = gfx.film.uniforms, esc = (e) => { if (e.code === 'Escape' && director.active) director.skip(); }; addEventListener('keydown', esc);
   try {
     await enterLevel(no); ambienceFor(no); level.running = false; if (no > 1) { level.notes2.clear(); level.setup(333); if (level.startPose) level.startPose(); film.fade.value = 1; await warmUp(); } game.mode = 'teaser'; player.torch.on = false; ui.fade(0, 200); ui.vhsText('TEASER ▶ SPACE TO SKIP');
-    await director.play((d) => TEASERS[no](d, level), { skippable: true });
+    dread.begin(no, level, { ...W, scene: gfx.scene }); await director.play((d) => TEASERS[no](d, level), { skippable: true });
   } catch (e) { console.error(e); }
-  removeEventListener('keydown', esc); director.handback = 0; director.lamp = 0; director.dof(null); film.fade.value = 1; film.glitch.value = 0; ui.titlecard(null); ui.hud(false); ui.vhsText('PLAY ▶'); if (W.lights.key) W.lights.key.intensity = 0; ambienceFor(0); for (const n of Object.keys(audio.loops)) audio.stopLoop(n, 0.6);
+  removeEventListener('keydown', esc); dread.end(); director.handback = 0; director.lamp = 0; director.dof(null); film.fade.value = 1; film.glitch.value = 0; ui.titlecard(null); ui.hud(false); ui.vhsText('PLAY ▶'); if (W.lights.key) W.lights.key.intensity = 0; ambienceFor(0); for (const n of Object.keys(audio.loops)) audio.stopLoop(n, 0.6);
   if (no > 1) { await enterLevel(1); W.lights.update(0.016, 0); probe(); probe(); } player.enabled = false; film.fade.value = 0; ui.vhs('dim'); game.mode = 'menu'; await openIndex('levels', no);
 }
 // Chromebook mode shrinks the textures as well, and those are painted at boot, so switching reloads the page
@@ -648,7 +648,7 @@ function frame(dt) {
     }
     player.update(dt, t);
     director.update(dt);
-    level.update(dt, t);
+    level.update(dt, t); if (director.active && director.late) director.late();
     if (avatars.update(dt) && (shadowT += dt) > 0.15) { shadowT = 0; W.lights.markShadows(); }
     if (net.online && game.mode === 'play' && (sendT += dt) > 0.1) {
       sendT = 0;
@@ -666,6 +666,7 @@ function frame(dt) {
   game.beam = (game.beam || 0) + ((torchOn ? stages[game.levelNo].torch * (level.torchK ?? 1) : 0) - (game.beam || 0)) * Math.min(1, dt * 14); tl.intensity = game.beam * gfx.air.nearK * gloom.torch; // eased off up close, or a wall at arm's length is a white disc
   tl.position.copy(T.pos); tl.target.position.copy(T.pos).add(T.dir);
   if (director.lamp) { tl.intensity = director.lamp / gloom.now; tl.position.copy(director.pos); tl.position.y -= 0.22; tl.position.x += 0.16; tl.target.position.copy(director.look); } // a light on the camera, for the teasers
+  if (director.active && director.glow && level && level.inspectLight) { const q = director.glow, l = level.inspectLight; l.position.copy(q.p); l.color.setHex(q.c); l.intensity = q.i / gloom.now; game._lit = true; } else if (game._lit) { game._lit = false; if (level && level.inspectLight) { level.inspectLight.color.setHex(0xfff2e0); level.inspectLight.intensity = 0; } } // and one on whatever has got you
   { const gk = `${gun.have}${gun.drawn}${knife.wanted}`; if (gk !== game._gk) { game._gk = gk; $('keys').textContent = keysText(); } }
   gun.update(dt, gfx.camera, player); knife.update(dt, gfx.camera, player); hand.update(dt, gfx.camera, player, torchOn, game.mode === 'play' && level.hasTorch && T.on && player.enabled && !director.active && !level.focus && !level.inspecting && !director.handback);
   gfx.film.uniforms.wet.value += ((level.wetLens || 0) - gfx.film.uniforms.wet.value) * Math.min(1, dt * 1.5);

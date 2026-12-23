@@ -76,6 +76,11 @@ body.armed #crosshair { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; back
 #titlecard { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 13; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
 #titlecard.on { opacity: 1; }
 #titlecard .big { font-family: 'IM Fell English', serif; font-size: clamp(44px, 8vw, 110px); letter-spacing: .12em; color: #efe6cc; text-shadow: 0 0 30px rgba(255,220,160,.25), 3px 0 0 rgba(255,0,40,.35), -3px 0 0 rgba(0,200,255,.3); animation: jitter 3s infinite; }
+#titlecard.hard { transition: none; }
+#titlecard.hard.on .big { animation: slam 3.2s linear both; }
+#titlecard.hard.on .small { animation: under 3.2s steps(1) both; }
+@keyframes slam { 0% { transform: scale(1.5); filter: blur(7px); letter-spacing: .1em; } 3% { transform: scale(1); filter: none; } 4.5% { transform: translate(-7px, 4px) skewX(-5deg); } 6% { transform: translate(5px, -3px); } 8% { transform: none; letter-spacing: .1em; } 61% { opacity: 1; } 62% { opacity: .1; } 64% { opacity: 1; } 66% { opacity: .4; } 67% { opacity: 1; } 100% { transform: scale(1.05); letter-spacing: .17em; } }
+@keyframes under { 0% { opacity: 0; } 24% { opacity: 1; } }
 #titlecard .small { font-family: 'VT323'; font-size: 28px; letter-spacing: .4em; color: #c9b98a; margin-top: 10px; }
 @keyframes jitter { 0%,92%,100% { transform: none; } 93% { transform: translate(4px,-1px) skewX(6deg); } 95% { transform: translate(-6px,1px); clip-path: inset(30% 0 40% 0); } 97% { transform: translate(2px,0); } }
 

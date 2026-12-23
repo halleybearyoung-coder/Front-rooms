@@ -26,15 +26,12 @@ function poolLit(m, u, { above = 1 } = {}) {
   });
 }
 
-// what the Housekeeper is made of (the index needs her without her motel)
-let KEEP = null;
-export function keeperMaterials() {
-  if (KEEP) return KEEP; const M = {}, std = (o, uv = 1, g = null) => { const m = new THREE.MeshStandardMaterial(o); m.userData.uv = uv; if (g) addGrime(m, g); return m; }, phys = (o, uv = 1) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = uv; return m; };
+// what is on her cart: towels, and the laundry bag
+function laundry(M) {
+  const std = (o, uv = 1, g = null) => { const m = new THREE.MeshStandardMaterial(o); m.userData.uv = uv; if (g) addGrime(m, g); return m; }, phys = (o, uv = 1) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = uv; return m; };
   const g = TX.fabric({ base: '#8f8a78', accent: '#a29c88', seed: 42, pattern: false }); M.towel = phys({ map: g.map, normalMap: g.normalMap, normalScale: n2(1), roughness: 0.98, sheen: 1, sheenColor: new THREE.Color(0xffffff), color: 0xf0ead8 }, 1 / 0.22);
-  M.glove = phys({ color: 0x8f6f12, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.35 });
-  const cl = TX.fabric({ base: '#4d5a62', accent: '#56646d', size: 512, seed: 61, pattern: false }), al = TX.fabric({ base: '#b9b3a0', accent: '#c2bcaa', size: 512, seed: 62, pattern: false }), rep = (t) => { t.repeat.set(2.2, 2.2); return t; };
-  M.uniform = phys({ map: rep(cl.map), normalMap: rep(cl.normalMap), normalScale: n2(1.1), roughness: 0.93, sheen: 0.25, sheenColor: new THREE.Color(0x6a7884), side: THREE.DoubleSide }); M.apron = std({ map: rep(al.map), normalMap: rep(al.normalMap), normalScale: n2(1), roughness: 0.94, side: THREE.DoubleSide }, 1, { amount: 0.8, stains: 1, floorDark: 0.6, seed: 3 });
-  return (KEEP = M);
+  const al = TX.fabric({ base: '#b9b3a0', accent: '#c2bcaa', size: 512, seed: 62, pattern: false }), rep = (t) => { t.repeat.set(2.2, 2.2); return t; };
+  M.apron = std({ map: rep(al.map), normalMap: rep(al.normalMap), normalScale: n2(1), roughness: 0.94, side: THREE.DoubleSide }, 1, { amount: 0.8, stains: 1, floorDark: 0.6, seed: 3 });
 }
 export async function makeMotelMaterials(M0, LM, ru, progress = () => {}) {
   const M = {}, step = async (l, f) => { f(); progress(l); await new Promise((r) => setTimeout(r, 0)); };
@@ -66,7 +63,7 @@ export async function makeMotelMaterials(M0, LM, ru, progress = () => {}) {
   // the front door at the bottom of the pool: it has to be seen through two and a half metres of water
   M.sunkDoor = std({ color: 0x8a2018, roughness: 0.4 }); M.sunkTrim = std({ color: 0xd8ccb0, roughness: 0.5 }); M.sunkBrass = std({ color: 0xd0a040, roughness: 0.3, metalness: 0.6 }); for (const m of [M.sunkDoor, M.sunkTrim, M.sunkBrass]) poolLit(m, M.pool);
   M.water = waterMaterial(ru, M.pool);
-  Object.assign(M, keeperMaterials());
+  laundry(M);
   for (const k of ['stucco', 'galv', 'asphalt', 'paint', 'concrete', 'curbRed', 'carBlack', 'cars', 'carGlass', 'tyre', 'rust', 'lens', 'tail', 'amber', 'yellow']) M[k] = LM[k];
   for (const k of ['wood', 'woodDark', 'cherry', 'oak', 'wainscot', 'trim', 'trimDark', 'brass', 'brassDull', 'chrome', 'steel', 'metalGrey', 'iron', 'plasticBlack', 'plasticBeige', 'plasticRed', 'paper', 'linen', 'velvet', 'couch', 'armchair', 'ceramic', 'ceramicBlue', 'leaf', 'dirt', 'glass', 'glassDark', 'rubber', 'carpet', 'rug', 'plaster', 'coat1', 'lampshade', 'bark']) M[k] = M0[k];
   M.black = new THREE.MeshBasicMaterial({ color: 0 });

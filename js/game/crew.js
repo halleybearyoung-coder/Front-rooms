@@ -2,7 +2,8 @@
 // and run the last few metres. Two cuts empties one. Mr Marrow walks the floor, and can't fit through the small doors.
 // Nothing you carry hurts him for long: a load on the head does. The host simulates; everybody else follows.
 import * as THREE from 'three';
-import { Oilskin, Marrow } from '../cannery/crew.js';
+import { Oilskin } from '../cannery/crew.js';
+import { Marrow } from '../cannery/marrow.js';
 import { inCanteen, inCold } from '../cannery/cannery.js';
 import { Habit } from './habit.js';
 

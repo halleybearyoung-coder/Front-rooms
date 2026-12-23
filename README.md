@@ -41,7 +41,7 @@ the list; close-ups show the clue they need.
 **Saves.** Solo runs save as you go. The menu shows **CONTINUE** with the level and your time. Finishing a level clears the save.
 
 **Index.** INDEX in the menu lists every entity as a model you can turn, with how it finds you, how to live and what a gun does to it, and plays a short
-teaser for each level. Entities stay hidden there, and in the menu, until you have met them.
+teaser for each level: a trailer of about half a minute with its own cuts, a title, and one more thing after the title. Space skips it. Entities stay hidden there, and in the menu, until you have met them.
 
 **The gun.** You find a revolver in Level 6. From then on it is yours on every level, also when you go back and replay the old ones, and it lasts until Level 10, where something takes it off you.
 It only works on weak things. The Prizes die, the Barker stops for a moment, and everything on the earlier levels ignores it, or hears it, or sees the flash.
@@ -218,7 +218,7 @@ Seeded: the feeding order.
 
 ## Level 10: terror
 
-- **Nobody** has no face, so it listens. Walking carries a little way and running carries a long way. It walks bent double with its arms hanging, and when it has found you it drops on to all fours.
+- **Nobody** has no face, so it listens. Walking carries a little way and running carries a long way. It walks bent double with its arms hanging, and when it has found you it drops on to all fours and the front of its head comes open.
 - It doesn't need doors. It pulls itself out of the walls.
 - Hide in a wardrobe (or under the big table), but not while it can see you, and not in the same one every time.
 - When it has gone the clocks start ticking again. If you can't hear a clock, it hasn't gone.
@@ -237,7 +237,8 @@ Seeded: the feeding order.
 - **One more door** (`js/game/extra.js`). Go back the way you came and there can be a door that wasn't there before. It only changes while you aren't looking.
 - **They learn** (`js/game/habit.js`). Hide in the same place twice and it is the first place they look.
 - **Your heart lies**. Now and then it starts to beat when nothing is there.
-- **Different deaths** (`js/game/jump.js`, `js/game/last.js`). Every monster has its own jumpscare.
+- **Different deaths** (`js/game/jump.js`, `js/game/last.js`). Every monster has its own jumpscare. When it lunges, a hard light comes on under its face, the lens punches in and the picture shakes too fast to follow.
+- **It breaks your back** (`js/game/spine.js`). It bends you the wrong way until you hear it go: backwards, round, sideways, folded or hung up, depending on what has you. Then you drop, and you are on the floor with your own arm in front of you while it stands there. It comes down for you once more and the picture cuts to black before it gets there.
 - **Microphone** (`js/game/mic.js`). Off unless you turn it on in the settings. In levels where they listen, they can then hear you talk. The game only measures how loud you are; nothing is recorded or sent.
 
 ## One more thing on every level
@@ -267,14 +268,14 @@ Seeded: the feeding order.
 - Ray-marched volumetric moonbeams through the window panes, dust motes that glint in beams, a mirror (real reflection), a CRT screen shader,
   animated embers, flickering lights, swaying curtains.
 - The parking lot: wet asphalt with puddles, planar reflections and rain ripples, sodium lamps with light cones that catch the rain,
-  neon, lightning over a moving cloud deck, fog, lofted car bodies, chain-link fences, and shrouded Watchers whose hems fray into smoke.
+  neon, lightning over a moving cloud deck, fog, lofted car bodies, chain-link fences, and Watchers: tall wet shrouds with a sewn-up face that opens round one eye.
 - The motel: patterned carpet and fan wallpaper, checkerboard tile that mirrors the lobby, neon, and a pool with caustics on every surface, depth-tinted water that
-  really drains, and steam. Thirty-odd light fittings share six real shadow-casting lights, and only the rooms you can see into are drawn.
+  really drains, and steam. The Housekeeper has one enormous ear where most of a face should be, and a neck that comes a long way to use it. Thirty-odd light fittings share six real shadow-casting lights, and only the rooms you can see into are drawn.
 - The mall: polished terrazzo with planar reflections, a glass roof with one bay missing and snow falling through it, a six-metre tree made of two thousand
   instanced sprays, neon that wakes up one shop at a time, a working fountain, ten arcade screens, and four security cameras that really film the building.
   The mannequins are sculpted as blended volumes and meshed at load time, then posed with a skeleton.
 - The aquarium: water with caustics, light shafts and distance haze, shoals that school in the shader, glowing jellyfish, sculpted coral and kelp,
-  a copper diving dress with a working lamp, and something larger behind the glass.
+  a copper diving dress with somebody drowned still in it, whose face comes out of the helmet, and something behind the glass that is mostly one eye.
 - The pier: a wet deck with planar reflections, a moonlit sea, well over a thousand fairground bulbs that come on in a wave, a turning carousel with sculpted horses, a big wheel that carries you,
   sackcloth dolls that move on twos like stop motion, and a revolver with a turning cylinder, muzzle flash, smoke, bullet holes and ejected brass.
 - The cannery: fog, corrugated iron, a belt that really carries fish, loads that fall and swing, coats that get up off their pegs, and a sea bed with the tide out.
@@ -330,22 +331,22 @@ npx firebase-tools deploy --only hosting,database
 
 - `js/gfx/`: renderer and post chain, custom shaders, procedural textures, geometry and batching helpers
 - `js/world/`: materials, house shell, props, lighting, atmosphere
-- `js/lot/`: everything in the parking lot: materials, layout, cars, the Watcher model, lighting, rain and reflections
-- `js/motel/`: everything in the motel: textures, materials and water, layout, zones, the Housekeeper model, lighting, steam and weather
+- `js/lot/`: everything in the parking lot: materials, layout, cars, the Watcher model (`watcher.js`), lighting, rain and reflections
+- `js/motel/`: everything in the motel: textures, materials and water, layout, zones, the Housekeeper model (`keeper.js`), lighting, steam and weather
 - `js/mall/`: everything in the mall: textures, materials, layout, the Mannequin model, lighting circuits, snow, fountain, screens and cameras
-- `js/aqua/`: everything in the aquarium: water and sea life, materials, layout, the Diver model, lighting
-- `js/pier/`: everything on the pier: materials, layout, the doll and Barker models, lighting, sea, bulbs and weather
-- `js/cannery/`: everything in the cannery: materials, layout, the Oilskin and Mr Marrow models, lighting, fog and the belt
-- `js/train/`: everything on the night train: materials, the carriages and the engine, the Passenger and Inspector models, lighting, snow and tunnels
-- `js/theatre/`: everything in the theatre: materials and curtains, layout, the Dancer and Leading Man models, lighting, audience and scenery
+- `js/aqua/`: everything in the aquarium: water and sea life, materials, layout, the Diver model (`diver.js`), something bigger (`big.js`), lighting
+- `js/pier/`: everything on the pier: materials, layout, the doll and Barker (`barker.js`) models, lighting, sea, bulbs and weather
+- `js/cannery/`: everything in the cannery: materials, layout, the Oilskin and Mr Marrow (`marrow.js`) models, lighting, fog and the belt
+- `js/train/`: everything on the night train: materials, the carriages and the engine, the Passenger and Inspector (`inspector.js`) models, lighting, snow and tunnels
+- `js/theatre/`: everything in the theatre: materials and curtains, layout, the Dancer (`dancer.js`) and Leading Man (`actor.js`) models, masks (`cast.js`), lighting, audience and scenery
 - `js/home/`: the Host model, for Level 1, again
-- `js/terror/`: everything in Level 10: the rooms, lighting, the Nobody model, and the wall it comes through
+- `js/terror/`: everything in Level 10: the rooms, lighting, the Nobody model and its head (`head.js`; put `?leech` on the address for the other face), and the wall it comes through
 - `js/intro/noclip.js`: the opening, where you fall through the wall
 - `js/codex.js`, `js/teasers.js`: the index and the level teasers
 - `js/gfx/air.js`, `js/gfx/hand.js`: light scattering in the air, and the gloved hands
-- `js/gfx/bake.js`, `js/gfx/streaks.js`, `js/gfx/flesh.js`: textures painted pixel by pixel, sparks, and teeth, eyes, hair and hands for the monsters
+- `js/gfx/bake.js`, `js/gfx/streaks.js`, `js/gfx/flesh.js`: textures painted pixel by pixel, sparks, and teeth, eyes, hair and hands for the monsters. `js/gfx/rig.js` makes skin, bones and joints for all of them, and draws them more simply when they are far off
 - `js/dev.js`: the dev panel
 - `js/debug.js`, `js/fit.js`: console helpers and the shape checker, only loaded with `?debug`
 - `js/safety.js`: saves, freeing memory, recovering from a lost GPU, easing off the resolution
-- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `fightlevel.js` (shared by Levels 8 and 9), `level1.js` to `level10.js`, `home.js` (Level 1, again), `watchers.js`, `keeper.js`, `dummies.js`, `diver.js`, `prizes.js`, `crew.js`, `riders.js`, `heart.js`, `banter.js` and `troupe.js` (how the entities behave), `nobody.js` (how the last one hunts), `last.js` and `up.js` (its scares, and how Level 10 starts and ends), `jump.js` (everybody else's jumpscares), `mob.js` (finding the way and seeing, for crowds), `gloom.js`, `moved.js`, `extra.js`, `habit.js`, `met.js` and `mic.js` (see Making it worse), `gun.js`, `knife.js`, `voice.js` (speech), `dread.js` (one scare for each level), `foley.js` (steps, doors, knocks), `cries.js` (screams), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
+- `js/game/`: player, cutscene director, UI, audio, `levelbase.js` (shared level code), `fightlevel.js` (shared by Levels 8 and 9), `level1.js` to `level10.js`, `home.js` (Level 1, again), `watchers.js`, `keeper.js`, `dummies.js`, `diver.js`, `prizes.js`, `crew.js`, `riders.js`, `heart.js`, `banter.js` and `troupe.js` (how the entities behave), `nobody.js` (how the last one hunts), `last.js` and `up.js` (its scares, and how Level 10 starts and ends), `jump.js` (everybody else's jumpscares), `spine.js` (what happens to you after one), `mob.js` (finding the way and seeing, for crowds), `gloom.js`, `moved.js`, `extra.js`, `habit.js`, `met.js` and `mic.js` (see Making it worse), `gun.js`, `knife.js`, `voice.js` (speech), `dread.js` (one scare for each level), `foley.js` (steps, doors, knocks), `cries.js` (screams), `synth.js`, `synthworker.js` and `sound.js` (sounds, echoes, music), co-op avatars
 - `js/net.js`, `js/firebase-config.js`: Firebase rooms and sync

@@ -51,9 +51,9 @@ export class UI {
   heard(name, color, text, side, secs) {
     const h = this.el.heard || (this.el.heard = $('heard')); if (!h || this.mute) return; h.innerHTML = `${side === 'l' ? '<i>◀</i>' : side === 'b' ? '<i>▼</i>' : ''}<b style="color:${color}">${name}</b>${text}${side === 'r' ? '<i>▶</i>' : ''}`; h.classList.add('on'); clearTimeout(this._heardT); this._heardT = setTimeout(() => h.classList.remove('on'), secs * 1000 + 900);
   }
-  titlecard(big, small = '') {
+  titlecard(big, small = '', hard = false) {
     const t = this.el.title;
-    if (big === null) { t.classList.remove('on'); return; }
+    if (big === null) { t.classList.remove('on'); return; } t.classList.toggle('hard', hard);
     t.querySelector('.big').textContent = big; t.querySelector('.small').textContent = small;
     t.classList.add('on');
   }

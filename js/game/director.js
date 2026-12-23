@@ -18,7 +18,8 @@ export class Director {
     this.skipping = false;
     this.tasks = [];
     this.pos = new THREE.Vector3(); this.look = new THREE.Vector3(0, 1.5, -1);
-    this.roll = 0; this.fov = 72;
+    this.roll = 0; this.fov = 72; this.hand = 0; this.ht = 0; // hand: how badly somebody is holding the camera
+    this.grip(); this.rt = 0;
     this.handback = 0;
     this.blendFrom = null;
     this.focus = null; // focus-mode pose, persists until released
@@ -47,7 +48,7 @@ export class Director {
 
   // ------------------------------------------------------------ camera
   // a cut also cancels any camera move still running from the previous shot
-  setShot(pos, look, roll = 0) { this.shot = (this.shot || 0) + 1; this.pos.copy(pos); this.look.copy(look); this.roll = roll; }
+  setShot(pos, look, roll = 0) { this.quat = null; this.shot = (this.shot || 0) + 1; this.pos.copy(pos); this.look.copy(look); this.roll = roll; }
   move({ path, look, dur = 3, ez = 'inOut', roll = null, fov = null }) {
     const pc = path.length > 1 ? new THREE.CatmullRomCurve3(path.map((p) => p.clone()), false, 'centripetal') : null;
     const lk = Array.isArray(look) ? (look.length > 1 ? new THREE.CatmullRomCurve3(look.map((p) => p.clone()), false, 'centripetal') : look[0]) : look;
@@ -73,6 +74,9 @@ export class Director {
     b.enabled = true;
     b.uniforms.focus.value = focus; b.uniforms.aperture.value = aperture; b.uniforms.maxblur.value = maxblur;
   }
+  // what has hold of you. punch: degrees the lens jumps in by · rattle: a shake too fast to follow · glow: a light on its chest, { p, i, c } ·
+  // quat: which way your head has been put, when that isn't up to you any more · late: runs once the level has had its say
+  grip() { this.punch = 0; this.rattle = 0; this.glow = null; this.quat = null; this.late = null; }
   shake(a) { this.player.shake = Math.max(this.player.shake, a); this._shake = a; }
 
   // ------------------------------------------------------------ presentation
@@ -120,7 +124,7 @@ export class Director {
     clearTimeout(this.ui._sayT); this.ui.subtitle(null);
     this.pos.copy(this.cam.position);
     this.cam.getWorldDirection(this.look); this.look.multiplyScalar(2).add(this.cam.position);
-    this.roll = 0; this.fov = 72;
+    this.roll = 0; this.fov = 72; this.hand = 0; this.grip();
     if (letterbox) this.ui.letterbox(true);
     this.ui.hud(false);
     this.ui.vhs(keepVhs ? 'on' : 'on');
@@ -139,7 +143,7 @@ export class Director {
     this.blendFrom = { pos: this.pos.clone(), look: this.look.clone(), roll: this.roll, fov: this.fov };
     this.handback = 0.0001;
     this.tasks = [];
-    this.active = false;
+    this.active = false; this.grip();
     this.ui.hud(true);
     this.ui.vhs('dim');
   }
@@ -174,9 +178,10 @@ export class Director {
       c.position.copy(this.pos);
       if (sh) c.position.add(new THREE.Vector3(Math.sin(performance.now() * 0.05) * 0.01 * sh, Math.sin(performance.now() * 0.043) * 0.01 * sh, 0));
       c.up.set(0, 1, 0);
-      c.lookAt(this.look);
-      c.rotateZ(this.roll);
-      if (c.fov !== this.fov) { c.fov = this.fov; c.updateProjectionMatrix(); }
+      if (this.quat) c.quaternion.copy(this.quat); else { c.lookAt(this.look); c.rotateZ(this.roll); }
+      if (this.rattle) { const a = this.rattle, t = (this.rt += dt), n = (f, q) => Math.sin(t * f + q) * 0.6 + Math.sin(t * f * 1.71 + q * 2.1) * 0.4; c.translateX(0.0085 * a * n(118, 0)); c.translateY(0.01 * a * n(139, 2)); c.rotateX(0.0085 * a * n(127, 4)); c.rotateY(0.0075 * a * n(109, 1)); c.rotateZ(0.013 * a * n(97, 5)); }
+      if (this.hand) { const h = this.hand, t = (this.ht += dt), n = (a, b, q) => Math.sin(t * a + q) * 0.6 + Math.sin(t * b + q * 2.3) * 0.4; c.translateX(0.011 * h * n(1.3, 3.1, 0)); c.translateY(0.013 * h * n(1.7, 4.3, 2)); c.rotateX(0.0062 * h * n(1.1, 5.2, 4)); c.rotateY(0.0074 * h * n(0.9, 4.1, 1)); c.rotateZ(0.0058 * h * n(0.7, 3.3, 5)); }
+      const fov = Math.max(12, this.fov + this.punch); if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); }
       return;
     }
     if (this.focus) {

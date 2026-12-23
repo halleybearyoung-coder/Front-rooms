@@ -44,7 +44,7 @@ export class Watchers {
     });
     this.reset();
   }
-  reset() { for (const w of this.list) { w.state = 'still'; w.home.set(w.first[0], 0, w.first[1]); w.pos.copy(w.home); w.stare = 0; w.wake = 0; w.dis = 0; w.cool = 2.5; w.remote = null; this.face(w); this.draw(w, 0); } this.stare = 0; }
+  reset() { for (const w of this.list) { w.state = 'still'; w.home.set(w.first[0], 0, w.first[1]); w.pos.copy(w.home); w.stare = 0; w.wake = 0; w.dis = 0; w.cool = 2.5; w.remote = null; w.cut = null; this.face(w); this.draw(w, 0); } this.stare = 0; }
   face(w) { const p = this.g.player.pos; w.rot = Math.atan2(p.x - w.pos.x, p.z - w.pos.z); }
   get hunting() { return this.list.find((w) => w.state === 'wake' || w.state === 'chase' || w.state === 'held') || null; }
 
@@ -103,9 +103,10 @@ export class Watchers {
   // the same lamp for the third time: this one doesn't go home. It will be standing at the edge of the light
   learn(w, l) { if (!this.habit.lost(l.x, l.z)) return; const a = Math.atan2(w.pos.x - l.x, w.pos.z - l.z), k = POOL + 1.0; for (const d of [0, 0.5, -0.5, 1, -1]) { const x = l.x + Math.sin(a + d) * k, z = l.z + Math.cos(a + d) * k; if (!this.boxes.some((b) => x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4)) { w.home.set(x, 0, z); return; } } }
   draw(w, t) {
-    const m = w.model, hunting = w.state === 'chase' || w.state === 'held' || w.state === 'remote', q = Math.floor(t * 13);
+    const m = w.model, cam = this.g.gfx.camera.position, dx = cam.x - w.pos.x, dz = cam.z - w.pos.z, far = Math.hypot(dx, dz), side = Math.atan2(dx, dz) - (w.rot || 0), hunting = w.state === 'chase' || w.state === 'held' || w.state === 'remote', q = Math.floor(t * 13);
     if (!hunting || q !== w.q) { w.q = q; m.root.position.copy(w.pos); m.root.rotation.y = w.rot || 0; } // the chase plays back like dropped frames
-    m.pose(w.wake, w.dis, t + w.i * 3.7); m.eyesGlow(hunting ? 1 : Math.pow(w.stare / STARE, 1.5));
+    // the lid gives for as long as you look, what is behind it keeps its eye on you, and when it is near enough it brings the edges round
+    m.pose(w.wake, w.dis, t + w.i * 3.7, { stare: Math.min(1, w.stare / STARE), look: [Math.atan2(Math.sin(side), Math.cos(side)), Math.atan2(cam.y - 2.3, far)], wrap: hunting ? Math.max(0, Math.min(1, (3.4 - far) / 2)) : 0, ...w.cut }); m.eyesGlow(hunting ? 1 : Math.pow(w.stare / STARE, 1.5));
     m.root.visible = w.dis < 0.985; if (this.g.gfx.q.lite) m.root.visible = w.dis < 0.5;
     if (m.smokeMat) { m.smokeMat.uniforms.scale.value = innerHeight * this.g.gfx.pixelRatio * 0.72; }
   }

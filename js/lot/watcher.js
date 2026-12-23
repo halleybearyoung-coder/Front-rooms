@@ -1,154 +1,109 @@
-// What a Watcher looks like. A shroud with folds and a hem that frays into smoke, a cracked porcelain face deep in the
-// hood, and arms that are too long. It stands perfectly still. When it is woken the face opens down the middle like a cupboard, and what
-// has been watching you comes out of the hood on a neck of its own. There are more arms, too.
+// What a Watcher looks like. It is a post with a wet black skin wrapped round it, and two hands holding the skin shut. On top there is a head
+// with nothing on it but one eyelid, which runs from the crown to the chin and has been laced with its own teeth. The lid gives a little for as
+// long as you look at it. If it opens all the way the hands let go, and you find out that the outside was the plain side.
+// It has no feet. Nobody has ever seen it take a step because it has never taken one.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mesh } from '../gfx/builder.js';
-import { radialSprite, fbm } from '../gfx/textures.js';
-import { watcherFace } from './textures.js';
-import { fuse, tint, move, raw, dead, eyeball, socket, rings, cord, hand, flesh, dice } from '../gfx/flesh.js';
+import { radialSprite } from '../gfx/textures.js';
+import { Body, hang, still, skin, tube, meat, mirror, paint, ik, aim, smin, smax, cap, ell, vn, WET, BONE } from '../gfx/rig.js';
+import { raw, dice, move, cord, eyeball, rings } from '../gfx/flesh.js';
 
-const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), SKIN = dead([0.15, 0.145, 0.14], [0.03, 0.022, 0.03], 17);
-const NOISE = /* glsl */`
-float h31(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-float vn3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
-  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y), mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y), f.z); }`;
+const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k, ss = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, step = (a, b, x) => ss((x - a) / (b - a)), mix3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+const EY = 2.31, EZ = 0.026, SIDE = [['L', -1], ['R', 1]], FING = [0, 1, 2, 3, 4];
+const J = { hip: [null, [0, 1.16, -0.01]], tail1: ['hip', [0, 0.92, -0.02]], tail2: ['tail1', [0, 0.5, -0.03]], chest: ['hip', [0, 1.5, -0.01]], neck: ['chest', [0, 1.94, -0.025]], head: ['neck', [0, 2.13, -0.01]], eye: ['head', [0, EY, EZ]], maw: ['eye', [0, EY, EZ + 0.07]] };
+for (const [q, s] of SIDE) {
+  J['lid' + q] = ['head', [s * 0.088, EY, 0.0]]; J['cs' + q] = ['chest', [s * 0.17, 1.82, -0.01]]; J['ce' + q] = ['chest', [s * 0.27, 1.36, 0.02]]; J['cx' + q] = ['ce' + q, [s * 0.27, 0.72, 0.02]]; J['cw' + q] = ['chest', [s * 0.015, 1.42, 0.215]]; J['cy' + q] = ['cw' + q, [s * 0.015, 0.76, 0.23]];
+  J['sh' + q] = ['chest', [s * 0.15, 1.83, 0]]; J['el' + q] = ['sh' + q, [s * 0.225, 1.33, -0.01]]; J['wr' + q] = ['el' + q, [s * 0.24, 0.8, 0.0]]; for (const i of FING) { const x = s * 0.24 + (i < 4 ? (i - 1.5) * 0.0215 : -s * 0.034), y = i < 4 ? 0.695 - 0.008 * (i === 0 || i === 3 ? -1 : 1) : 0.76; J[`f${i}${q}`] = ['wr' + q, [x, y, 0]]; J[`g${i}${q}`] = [`f${i}${q}`, [x, y - (i < 4 ? 0.105 : 0.06), 0]]; }
+}
+// ------------------------------------------------------------------ what is under the skin. Not much
+const PROF = [[-0.2, 0.46, 0.35], [0, 0.4, 0.31], [0.4, 0.3, 0.235], [0.9, 0.238, 0.192], [1.35, 0.25, 0.196], [1.62, 0.246, 0.192], [1.76, 0.226, 0.164], [1.845, 0.19, 0.13], [1.905, 0.146, 0.106], [1.96, 0.104, 0.084], [2.04, 0.064, 0.063], [2.15, 0.051, 0.055], [2.3, 0.05, 0.055]];
+const at = (y, n) => { let i = 1; while (i < PROF.length - 3 && y > PROF[i + 1][0]) i++; const [p0, p1, p2, p3] = [PROF[i - 1], PROF[i], PROF[i + 1], PROF[i + 2]], h = p2[0] - p1[0], k = clamp((y - p1[0]) / h), m1 = ((p2[n] - p0[n]) / (p2[0] - p0[0])) * h, m2 = ((p3[n] - p1[n]) / (p3[0] - p1[0])) * h, a = k * k, b = a * k; return (2 * b - 3 * a + 1) * p1[n] + (b - 2 * a + k) * m1 + (3 * a - 2 * b) * p2[n] + (b - a) * m2; };
+const trunk = (x, y, z) => {
+  const a = Math.abs(x); let d = ell(x, y, z, [0, 1.655, -0.012], [0.15, 0.265, 0.1]); d = smin(d, cap(a, y, z, [0.02, 1.87, -0.022], [0.142, 1.832, -0.004], 0.04, 0.034), 0.06); d = smin(d, cap(x, y, z, [0, 1.42, -0.024], [0, 1.16, -0.02], 0.052, 0.05), 0.08); d = smin(d, ell(x, y, z, [0, 1.12, -0.014], [0.07, 0.045, 0.045]), 0.05);
+  d = smin(d, cap(x, y, z, [0, 1.08, -0.025], [0, 0.46, -0.04], 0.042, 0.016), 0.07); d = smin(d, cap(x, y, z, [0, 0.46, -0.04], [0.02, 0.1, -0.075], 0.016, 0.004), 0.03); d = smin(d, cap(x, y, z, [0, 1.86, -0.03], [0, 2.15, -0.012], 0.041, 0.036), 0.05);
+  const rib = step(1.4, 1.46, y) * step(1.87, 1.8, y) * step(0.016, 0.05, a); d += 0.011 * rib * (0.5 + 0.5 * Math.cos((y + a * 0.55 - Math.max(0, -z) * 0.4) * 128)); d = smax(d, -ell(x, y, z, [0, 1.63, 0.1], [0.045, 0.15, 0.062]), 0.018); // there is nothing in the middle of it any more
+  d -= 0.012 * Math.exp(-((x / 0.014) ** 2)) * (z < -0.02 ? 1 : 0) * (0.5 + 0.5 * Math.cos(y * 118)) * step(2.2, 2.05, y); return d + 0.0035 * Math.cos(Math.atan2(x, z) * 7) * step(1.88, 1.94, y) * step(2.14, 2.06, y);
+};
+const egg = (x, y, z) => { let d = ell(x, y, z, [0, EY + 0.012, -0.014], [0.099, 0.2, 0.114]); d = smin(d, ell(x, y, z, [0, 2.175, 0.012], [0.058, 0.082, 0.07]), 0.05); return smin(d, cap(x, y, z, [0, 2.1, -0.02], [0, 2.2, -0.012], 0.034, 0.05), 0.05); };
+const skull = (x, y, z) => { let d = smax(egg(x, y, z) + 0.004, -ell(x, y, z, [0, EY, EZ + 0.004], [0.086, 0.09, 0.09]), 0.008); return smax(d, -ell(x, y, z, [0, EY, 0.115], [0.074, 0.158, 0.09]), 0.012); };
+const LIDA = (x, z) => Math.atan2(Math.abs(x), Math.max(z, 1e-3)), crinkle = (x, y, z) => { const a = LIDA(x, z), v = (y - EY) / 0.2; return (0.0028 * Math.sin(a * 21 + 3 * v * v + 1.6 * vn(x * 20, y * 14, z * 20)) + 0.0014 * Math.sin(a * 47 + y * 30)) * step(0.05, 0.3, a); };
+let THICK = 1; const lid = (x, y, z) => { const e = egg(x, y, z) + crinkle(x, y, z), lip = 0.0055 * Math.exp(-((x / 0.013) ** 2)); let d = smax(e - 0.0075 - lip, -(e + 0.0085 * THICK), 0.003); d = smax(d, 0.0016 - x, 0.004); return smax(d, -0.004 - z + 0.02 * Math.abs(y - EY), 0.01); };
+const lidW = (s) => (x, y, z) => { const v = (y - EY) / 0.182, w = Math.pow(Math.max(0, 1 - v * v), 0.75) * step(0.0, 0.075, z) * step(0.108, 0.07, Math.abs(x)); return [[s > 0 ? 'lidR' : 'lidL', w], ['head', 1 - w]]; };
+// ------------------------------------------------------------------ colours
+const PALE = (x, y, z) => { const n = vn(x * 17 + 3, y * 13, z * 17), m = vn(x * 70, y * 58, z * 70), v = Math.abs(vn(x * 24 + 8, y * 11, z * 24) - 0.5); let c = mix3([0.4, 0.36, 0.31], [0.17, 0.115, 0.135], step(0.42, 0.75, n)); c = mix3(c, [0.1, 0.035, 0.05], v < 0.03 ? 0.62 : 0); return c.map((q) => q * (0.66 + 0.5 * m)); };
+const lidC = (x, y, z) => { if (egg(x, y, z) < -0.003) return raw(0.9)(x, y, z); const a = LIDA(x, z); let c = PALE(x, y, z); c = mix3(c, [0.2, 0.055, 0.055], 0.75 * step(0.22, 0.03, a) + 0.28 * (0.5 + 0.5 * Math.sin(a * 21))); const run = step(0.55, 0.75, vn(x * 60, 3, 1)) * step(EY + 0.05, EY - 0.16, y) * step(0.55, 0.1, a); return mix3(c, [0.05, 0.006, 0.008], 0.8 * run); };
+const BLACKW = (x, y, z) => { const n = vn(x * 7, y * 2.4, z * 7), m = vn(x * 34, y * 12, z * 34), v = Math.abs(vn(x * 9 + 20, y * 3.2 + 4, z * 9) - 0.5); let c = mix3([0.018, 0.0165, 0.02], [0.05, 0.043, 0.047], n * m * 1.8); return v < 0.02 ? mix3(c, [0.075, 0.03, 0.045], 0.7) : c; };
+const LINING = (x, y, z) => { const n = vn(x * 11, y * 4, z * 11), m = vn(x * 40, y * 26, z * 40), v = Math.abs(vn(x * 8 + 20, y * 4.2 + 4, z * 8) - 0.5), w = Math.abs(vn(x * 19 + 2, y * 11, z * 19) - 0.5); let c = mix3([0.085, 0.017, 0.02], [0.2, 0.06, 0.055], n * m * 1.6); if (v < 0.03) c = mix3(c, [0.035, 0.006, 0.022], 0.8); else if (w < 0.022) c = mix3(c, [0.05, 0.008, 0.02], 0.6); return c; };
+const LIMB = (x, y, z) => mix3(PALE(x, y, z).map((v) => v * 0.8), [0.022, 0.016, 0.02], step(0.5, 0.4, y));
 
-// shroud: a lathe-like surface whose radius has folds; the front of the hood is pushed in to make a dark hollow
-function shroudGeometry(lite) {
-  const A = lite ? 30 : 72, R = lite ? 26 : 64, pos = [], idx = [];
-  const prof = [[0, 0.46], [0.25, 0.4], [0.8, 0.31], [1.3, 0.25], [1.62, 0.245], [1.84, 0.25], [1.95, 0.2], [2.02, 0.145], [2.12, 0.155], [2.26, 0.165], [2.38, 0.13], [2.47, 0.06], [2.5, 0.0]];
-  const rad = (y) => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][0]) { const [a, ra] = prof[i - 1], [b, rb] = prof[i], k = (y - a) / (b - a), s = k * k * (3 - 2 * k); return ra + (rb - ra) * s; } return 0; };
-  for (let j = 0; j <= R; j++) {
-    const y = 2.5 * Math.pow(j / R, 0.92), base = rad(y), body = Math.max(0, 1 - y / 1.95);
-    for (let i = 0; i <= A; i++) {
-      const a = (i / A) * PI * 2, cx = Math.sin(a), cz = Math.cos(a), n = fbm((i % A) / A * 8, y * 1.4 + 3, 8, 3, 91);
-      let r = base * (1 + body * (0.13 * Math.sin(a * 11 + y * 1.7 + n * 5) + 0.07 * Math.sin(a * 23 - y * 2.0)) + (n - 0.5) * 0.12);
-      let x = cx * r * 1.16, z = cz * r * 0.9;
-      if (y > 1.7 && y < 1.98) x *= 1.12; // shoulders
-      const front = Math.pow(Math.max(0, cz), 1.4), hood = Math.max(0, 1 - Math.pow((y - 2.2) / 0.215, 2));
-      z -= front * hood * 0.26 * (1 - Math.min(1, Math.abs(x) / 0.17) * 0.5); // the hollow
-      if (hood > 0) z += (1 - front) * 0; 
-      if (y > 2.05) z += 0.045 * (y - 2.05) * 2; // hood leans over the face
-      pos.push(x, y, z);
-    }
-  }
-  for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i, b = a + 1, c = a + A + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+// one half of the skin, as it hangs when it is shut: [angle from the front, height] → where that is. in: 1 for the lining
+const sheet = (s, a, y, o = 0) => { const k = clamp(1 - y / 1.75), n = vn(a * 1.6 + 3 * s, y * 1.1, 2), f = 1 + (0.1 * Math.sin(a * 8 + y * 1.4 + n * 5 + s) + 0.055 * Math.sin(a * 17 - y * 2.2 + s * 2)) * (0.22 + 0.95 * k) + 0.1 * (n - 0.5) + (0.075 * Math.sin(a * 11 + 4 * n + s) + 0.03 * Math.sin(a * 25 + y * 9)) * step(1.66, 1.86, y) * step(2.12, 2.0, y), over = s > 0 ? 0 : 0.012 * step(0.5, 0.1, a) * step(2.05, 1.85, y); return V(s * Math.sin(a) * (at(y, 1) * f + over - o), y - 0.012 * Math.sin(a * 5 + s) * step(1.7, 2.1, y), Math.cos(a) * (at(y, 2) * f + over - o)); };
+const CUT = (a) => 1.45 + 0.38 * step(1.5, 0.4, a), skinW = (s, yoke) => (x, y, z) => { if (yoke) return [['chest', 1]]; const [q] = SIDE[s > 0 ? 1 : 0], a = Math.atan2(s * x, z), u = 1 - a / PI, fr = ss((u - 0.48) / 0.44), bk = ss((0.4 - u) / 0.32), sd = Math.max(0, 1 - fr - bk), c = 0, up = step(1.52, 1.76, y), uf = yoke ? 1 : 0, low = step(1.15, 0.5, y); return [['cw' + q, fr * (1 - low) * (1 - uf) * (1 - c)], ['cy' + q, fr * low], ['cs' + q, (sd * up + fr * uf) * (1 - c)], ['ce' + q, sd * (1 - up) * (1 - low)], ['cx' + q, sd * low], ['chest', bk * (1 - low) * (1 - c) + c], ['tail1', bk * low * 0.55], ['tail2', bk * low * 0.45]]; };
+// it is slit across under the arms, so that what is round the shoulders stays there when the rest of it opens
+function halves(s, lite, yoke) { // outside and lining
+  const A = lite ? 26 : 56, R = yoke ? (lite ? 9 : 22) : lite ? 17 : 40, ends = (a) => (yoke ? [2.14, CUT(a) - 0.012] : [CUT(a), 0.02]), a0 = -0.1, a1 = PI, mk = (o, flip) => { const p = [], ix = []; for (let j = 0; j <= R; j++) {  for (let i = 0; i <= A; i++) { const a = lerp(a0, a1, i / A), v = sheet(s, a, lerp(...ends(a), j / R), o); p.push(v.x, v.y, v.z); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { const q = j * (A + 1) + i, b = q + 1, c = q + A + 1, d = c + 1; if (flip === s > 0) ix.push(q, b, d, q, d, c); else ix.push(q, d, b, q, c, d); } g.setIndex(ix); g.computeVertexNormals(); return g; }; return [mk(0, false), mk(0.007, true)];
 }
-function faceGeometry(lite) { // a long mask: brow ridge, sunken sockets, pinched chin
-  const g = new THREE.SphereGeometry(1, lite ? 20 : 44, lite ? 16 : 36), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const chin = Math.max(0, -y); x *= 1 - chin * chin * 0.42;
-    if (z > 0) {
-      for (const s of [-1, 1]) { const dx = (x - s * 0.36) / 0.27, dy = (y - 0.16) / 0.24; z -= Math.exp(-(dx * dx + dy * dy) * 1.5) * 0.5; }
-      z += Math.exp(-(x * x) / 0.012 - Math.pow((y + 0.02) / 0.24, 2)) * 0.1; // nose
-      z += Math.exp(-Math.pow((y - 0.42) / 0.12, 2)) * 0.07;                    // brow
-      z -= Math.exp(-(x * x) / 0.05 - Math.pow((y + 0.5) / 0.08, 2)) * 0.12;    // mouth line
-    }
-    p.setXYZ(i, x * 0.098, y * 0.168, z * 0.085);
-  }
-  { // it has been broken once and put back: the crack runs down between the eyes
-    const r = dice(77), W = lite ? 20 : 44, H = lite ? 16 : 36; for (let j = 1; j < H; j++) { const i = j * (W + 1) + W / 4, y = p.getY(i); p.setX(i, 0.007 * (r() - 0.5) * (1 + Math.sin(j * 1.7)) + 0.004 * Math.sin(j * 0.9)); p.setY(i, y); } }
-  g.computeVertexNormals(); return g;
+const MADE = {};
+// plain: only what shows when it is shut, for when there are forty of them
+function geometry(lite, plain) {
+  const key = plain ? 'plain' : lite; if (MADE[key]) return MADE[key]; THICK = lite ? 2.1 : 1; const B = new Body(J), k = plain ? 2.3 : lite ? 1.75 : 1, r = dice(77), glow = [];
+  // ---- the post
+  if (!plain) { B.add(skin(trunk, [-0.26, 0.08, -0.16], [0.26, 2.2, 0.12], 0.0145 * k), (x, y, z) => (z > 0.02 && ell(x, y, z, [0, 1.63, 0.1], [0.047, 0.152, 0.064]) < 0.004 ? raw(0.55)(x, y, z) : mix3(PALE(x, y, z).map((v) => v * 0.6), raw(0.9)(x, y, z), 0.6 * step(1.34, 1.1, y) + 0.4 * step(1.9, 1.5, y))), (x, y) => [y < 1.35 ? 0.22 : 0.4, 0, 0], (x, y, z) => { void z; const n = step(1.86, 1.98, y), h = step(2.05, 2.17, y), t = step(1.24, 1.1, y), u = step(0.75, 0.45, y), c = step(1.22, 1.44, y); return [['chest', c * (1 - n)], ['neck', n * (1 - h)], ['head', h], ['hip', (1 - c) * (1 - t)], ['tail1', t * (1 - u)], ['tail2', u]]; });
+  for (let i = 0; i < (lite ? 5 : 11); i++) { const a = r() * PI * 2, y = 1.05 - r() * 0.5, L = 0.35 + r() * 0.45; B.add(cord([V(Math.sin(a) * 0.045, y, -0.02 + Math.cos(a) * 0.035), V(Math.sin(a) * 0.08, y - L * 0.4, -0.03 + Math.cos(a) * 0.06), V(Math.sin(a + 0.5) * 0.06, y - L, -0.06 + Math.cos(a) * 0.05)], 0.008, 0.0015, { seg: 9, rs: 5, col: raw(1), sway: 0.6 }), null, WET, 'tail1'); } }
+  // ---- the head, the lid and the lacing
+  if (!plain) B.add(skin(skull, [-0.12, 2.06, -0.15], [0.12, 2.54, 0.12], 0.0105 * k), (x, y, z) => (z > 0.012 || egg(x, y, z) < -0.007 ? raw(0.42)(x, y, z) : PALE(x, y, z)), [0.42, 0, 0], 'head'); const LG = skin(lid, [-0.004, 2.08, -0.02], [0.125, 2.545, 0.13], 0.0072 * k); B.add(LG, lidC, (x, y, z) => [egg(x, y, z) < -0.003 ? 0.16 : 0.3, 0, 0], lidW(1)); B.add(mirror(LG), lidC, (x, y, z) => [egg(x, y, z) < -0.003 ? 0.16 : 0.3, 0, 0], lidW(-1));
+  const front = (x, y) => { let z = 0.15; for (let i = 0; i < 60; i++) { const d = egg(x, y, z) - 0.012; if (d < 0.0008) break; z -= Math.max(0.0008, d * 0.7); } return z; }, NT = lite ? 10 : 15; for (const [, s] of SIDE) for (let i = 0; i < NT; i++) { const v = ((i + (s > 0 ? 0.5 : 0) + 0.2) / NT) * 2 - 1, y = EY + v * 0.172, L = (0.03 + 0.012 * r()) * (1 - 0.45 * v * v), dy = (r() - 0.5) * 0.012, z0 = front(s * 0.013, y), z1 = front(0, y + dy), z2 = front(-s * L, y + dy * 2), w = lidW(s)(s * 0.006, y, 0.09); const g = tube([V(s * 0.016, y, z0 - 0.006), V(s * 0.009, y, z0 + 0.0035), V(-s * L * 0.35, y + dy, z1 + 0.0065), V(-s * L, y + dy * 2, z2 + 0.0005)], (q) => 0.0044 * (1 - q) ** 0.7 + 0.0005, { seg: lite ? 5 : 9, rs: 5, col: (x) => mix3([0.17, 0.09, 0.05], [0.52, 0.46, 0.33], step(0.012, -0.014, x * s)) }); g.userData.r = 0.0062; B.add(g, null, BONE, () => w); }
+  // the pupil is a hole. It goes back a long way, it has teeth in it, and it can be made wider
+  const HOLE = 0.0135, IRIS = 0.036, inEye = (x, y, z) => { const e = Math.hypot(x, y - EY), w = z > EZ ? step(IRIS, HOLE * 1.05, e) : 0; return [['maw', w], ['eye', 1 - w]]; }; { const g = eyeball(0.079, { iris: 0x9fb0a6, pupil: HOLE / 0.0825, blood: 1, seg: lite ? 18 : 34 }), n = (lite ? 19 : 35) - 1; g.setIndex([...g.index.array].slice(n * 12)); B.add(g.translate(0, EY, EZ), null, [0.05, 0, 0], inEye); } glow.push([V(0, EY, EZ), V(0, 0, 1), 0.079, inEye]);
+  if (!plain) B.add(rings({ r0: HOLE * 0.93, r1: 0.0062, n: lite ? 3 : 4, count: 13, len: 0.0056, w: 0.0025, depth: 0.05, seed: 8 }).map((g) => move(g, 0, EY, EZ + 0.0815)), null, WET, 'maw');
+  // ---- in the hole in its chest, and in the lining: everything it has ever looked at you with
+  const set = (p, n, R, w, i) => { const Q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n), up = V(0, 1, 0).applyQuaternion(Q); void up; const lidR = new THREE.TorusGeometry(R * 1.02, R * 0.36, 5, 11); { const h = lidR.attributes.position; for (let j = 0; j < h.count; j++) h.setXYZ(j, h.getX(j) * 1.12, h.getY(j) * 0.76, h.getZ(j) + R * 0.45 - Math.abs(h.getX(j)) * 0.25); lidR.computeVertexNormals(); paint(lidR, raw(1.2)); } for (const g of [eyeball(R, { iris: [0x93a29a, 0x9a7a44, 0x7f93a0, 0x6f8a5a][i % 4], pupil: 0.18 + 0.14 * r(), blood: 0.9, seg: lite ? 7 : 9 }), lidR]) { g.applyQuaternion(Q).translate(p.x, p.y, p.z); g.userData.r = R * 0.34; B.add(g, null, [0.07, 0, 0], w); } glow.push([p.clone(), n.clone(), R, w]); };
+  if (!plain) { const put = []; for (let n = 0; n < 300 && put.length < (lite ? 7 : 14); n++) { const x = (r() - 0.5) * 0.17, y = 1.46 + r() * 0.34, R = 0.0085 + 0.011 * r(); let z = 0.12; for (let i = 0; i < 70; i++) { const d = trunk(x, y, z); if (d < 0.001) break; z -= Math.max(0.001, d * 0.7); } const p = V(x, y, z - R * 0.25); if (put.some((q) => q.p.distanceTo(p) < (q.R + R) * 1.25)) continue; put.push({ p, R }); set(p, V(x * 2.2, 0.05, 1).normalize(), R, 'chest', n); } }
+  for (const [, s] of SIDE) { const W = skinW(s, false); for (const yoke of [true, false]) { const W = skinW(s, yoke), [out, lin] = halves(s, lite, yoke); B.add(out, BLACKW, (x, y, z) => [0.24 + 0.22 * vn(x * 12, y * 6, z * 12), 0.02, 0], W); /* 0.02 metal: how the shader knows it can be torn */ if (!plain) B.add(lin, LINING, [0.2, 0.02, 0], W); } if (plain) continue; const put = []; for (let n = 0; n < 1200 && put.length < (lite ? 13 : 34); n++) { const a = 0.06 + r() * 2.15, y = 0.5 + r() * 0.92, R = 0.0105 + 0.021 * r() ** 2.6, p = sheet(s, a, y, 0.009 + R * 0.92), e = 0.01, tx = sheet(s, a + e, y, 0.007).sub(sheet(s, a - e, y, 0.007)), ty = sheet(s, a, y + e, 0.007).sub(sheet(s, a, y - e, 0.007)), N = tx.cross(ty).normalize(); if (N.x * p.x + N.z * p.z > 0) N.negate(); if (put.some((q) => q.p.distanceTo(p) < (q.R + R) * 1.7)) continue; put.push({ p, R }); const w = W(p.x, p.y, p.z); set(p, N, R, () => w, n); } }
+  // ---- the arms, and the hands that keep it shut
+  for (const [q, s] of SIDE) { const [a, b, c] = ['sh', 'el', 'wr'].map((n) => J[n + q][1]), F = (x, y, z) => { let d = cap(x, y, z, a, b, 0.031, 0.021); d = smin(d, ell(x, y, z, b, [0.026, 0.034, 0.027]), 0.02); d = smin(d, cap(x, y, z, b, c, 0.0225, 0.0145), 0.02); d = smin(d, ell(x, y, z, [c[0], c[1] - 0.045, 0], [0.034, 0.062, 0.0125]), 0.02); return d - 0.003 * Math.max(0, Math.sin(Math.atan2(x - s * 0.23, z) * 5 + y * 20)); }; B.add(skin(F, [Math.min(a[0], c[0]) - 0.06, 0.69, -0.06], [Math.max(a[0], c[0]) + 0.06, 1.9, 0.06], 0.0112 * k), LIMB, [0.36, 0, 0], [['sh' + q, a, b, 0.03], ['el' + q, b, c, 0.02], ['wr' + q, [c[0], c[1] - 0.02, 0], [c[0], c[1] - 0.1, 0], 0.02]], 0.02);
+    for (const i of FING) { const [x, y] = J[`f${i}${q}`][1], y1 = J[`g${i}${q}`][1][1], L = [0.115, 0.13, 0.125, 0.105, 0.075][i], rg = 0.0088, o = { seg: lite ? 6 : 9, rs: lite ? 5 : 7, col: LIMB }, kn = (t) => rg * (1 - 0.2 * t) + 0.0028 * Math.exp(-(((t - 0.98) / 0.13) ** 2)) + 0.0022 * Math.exp(-((t / 0.13) ** 2)), f = tube([V(x, y + 0.02, 0), V(x, y - 0.03, 0.002), V(x, y1, 0)], kn, o), g = tube([V(x, y1 + 0.004, 0), V(x, y1 - L * 0.5, 0.003), V(x, y1 - L, 0.002)], (t) => rg * (0.98 - 0.42 * t) + 0.0018 * Math.exp(-(((t - 0.5) / 0.12) ** 2)), o), cl = tube([V(x, y1 - L + 0.012, 0.002), V(x, y1 - L - 0.03, 0.0), V(x, y1 - L - 0.062, -0.014)], (t) => 0.0062 * (1 - t) ** 0.8 + 0.0004, { ...o, col: [0.028, 0.016, 0.012] }); for (const h of [f, g, cl]) h.userData.r = 0.0092; B.add(f, null, [0.36, 0, 0], `f${i}${q}`); B.add([g, cl], null, [0.3, 0, 0], `g${i}${q}`); } }
+  // ---- the shine in every one of them
+  const G = new Body(J); for (const [p, n, R, w] of glow) { const big = R > 0.05, g = new THREE.SphereGeometry(R * (big ? 1.012 : 1.05), big ? 72 : 8, big ? 9 : 4, 0, PI * 2, 0, big ? 0.5 : 0.62).rotateX(PI / 2), q = g.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const x = q.getX(i) / R, y = q.getY(i) / R, e = Math.hypot(x, y), a = Math.atan2(y, x), rim = e / Math.sin(big ? 0.5 : 0.62), v = Math.exp(-(((rim - 0.62) / 0.24) ** 2)) * (big ? 0.2 + 0.8 * Math.max(0, Math.sin(a * 9 + 3 * Math.sin(a * 5))) ** 1.4 : 0.8) * step(1.0, 0.85, rim); c.push(v, v, v); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n)).translate(p.x, p.y, p.z); G.add(g, null, WET, w); } const shine = G.done(1.9, 1.3).geo;
+  const made = B.done(1.9, 1.3); made.shine = shine; return (MADE[key] = made);
 }
-const half = (g, s) => { const h = g.clone(), p = g.attributes.position, ix = g.index.array, keep = []; for (let i = 0; i < ix.length; i += 3) { const x = p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2]), z = p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2]); if (x * s > 0 && z > -0.03) keep.push(ix[i], ix[i + 1], ix[i + 2]); } h.setIndex(keep); h.translate(-s * 0.092, 0, 0); return h; };
-// what is behind the face. It is nearly all eyes
-function innards(lite) {
-  const r = dice(41), out = [], at = [], E = V(0.09, 0.158, 0.078), ball = new THREE.SphereGeometry(1, 26, 20); { const p = ball.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.05 * Math.sin(x * 9 + y * 14) * Math.sin(z * 11 + y * 5), m = Math.exp(-((x / 0.42) ** 2) - (((y + 0.42) / 0.36) ** 2)) * (z > 0 ? 1 : 0); p.setXYZ(i, x * E.x * k * (1 - 0.3 * Math.max(0, -y)), y * E.y * k, z * E.z * k * (1 - 0.4 * m)); } ball.computeVertexNormals(); } out.push(tint(ball, raw(0.75)));
-  out.push(rings({ r0: 0.043, r1: 0.014, n: lite ? 2 : 4, count: lite ? 11 : 17, len: 0.03, w: 0.0085, depth: 0.045, squash: 1.5, seed: 8 }).map((g) => move(g, 0, -0.068, 0.066, 0.1)));
-  for (let n = 0; n < 900 && at.length < (lite ? 14 : 30); n++) { const a = (r() - 0.5) * 2.5, b = -0.75 + r() * 2.1, d = V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)), q = d.clone().multiply(E).multiplyScalar(0.97), R = 0.0085 + 0.0125 * r() ** 2.2; if ((Math.abs(q.x) < 0.05 && q.y < 0.005 && q.y > -0.145) || at.some((o) => o.q.distanceTo(q) < (o.R + R) * 1.12)) continue; at.push({ q, R }); const e = [eyeball(R, { iris: [0x6d7d84, 0x4a3a22, 0x59704e][n % 3], pupil: 0.16 + 0.16 * r(), blood: 0.9, seg: lite ? 9 : 14 }), socket(R, raw(1), 0.7)]; const ry = Math.atan2(d.x, d.z) * 0.55, rx = -Math.asin(d.y) * 0.5; out.push(e.map((g) => move(g, q.x, q.y, q.z, rx, ry, 0))); }
-  return fuse(out);
-}
-// a metre of neck, along z, stretched to fit
-const neckGeo = () => { const p = []; for (let i = 0; i <= 10; i++) p.push(V(0.012 * Math.sin(i * 1.3), 0.014 * Math.sin(i * 0.9), i / 10)); const t = cord(p, 0.052, 0.036, { seg: 48, rs: 12, col: raw(0.6) }), q = t.attributes.position; for (let i = 0; i < q.count; i++) { const k = 1 + 0.16 * Math.sin(q.getZ(i) * 75); q.setX(i, q.getX(i) * k); q.setY(i, q.getY(i) * k); } t.computeVertexNormals(); return fuse([t, ...[0, 1, 2, 3, 4].map((i) => { const a = i * 1.257 + 0.4, c = Math.cos(a), s = Math.sin(a); return cord([V(c * 0.056, s * 0.056, 0), V(c * 0.05 + 0.01, s * 0.05, 0.4), V(c * 0.046, s * 0.046, 0.75), V(c * 0.04, s * 0.04, 1)], 0.009, 0.006, { seg: 14, rs: 6, col: raw(1.1) }); })]); };
-function armGeometry(s) { // shoulder at the origin; hangs past the knee
-  const parts = [], tube = (pts, r0, r1, seg = 14) => { const c = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(c, seg, 1, 8), p = g.attributes.position, q = new THREE.Vector3(); for (let i = 0; i <= seg; i++) { c.getPointAt(i / seg, q); const r = r0 + (r1 - r0) * (i / seg) + (Math.abs(i / seg - 0.5) < 0.06 && r0 > 0.02 ? 0.007 : 0); for (let j = 0; j <= 8; j++) { const k = i * 9 + j; p.setXYZ(k, q.x + (p.getX(k) - q.x) * r, q.y + (p.getY(k) - q.y) * r, q.z + (p.getZ(k) - q.z) * r); } } g.computeVertexNormals(); parts.push(g); };
-  tube([V(0, 0, 0), V(s * 0.07, -0.32, -0.02), V(s * 0.1, -0.66, 0.0), V(s * 0.07, -1.0, 0.05), V(s * 0.05, -1.28, 0.09)], 0.043, 0.019);
-  return [fuse([...parts.map((g) => tint(g, SKIN)), ...hand({ s, L: 0.27, r: 0.0125, palm: [0.036, 0.07, 0.018], spread: 0.2, curl: 0.34, claw: 0.05, col: SKIN, nail: 0x0c0806 }).map((g) => move(g, s * 0.05, -1.25, 0.09, -0.05))])];
-}
-
-let GEO = null;
-function geos(lite) {
-  if (GEO) return GEO;
-  const face = faceGeometry(lite);
-  GEO = { shroud: shroudGeometry(lite), face, halves: [half(face, -1), half(face, 1)], in: innards(lite), neck: neckGeo(), arms: [armGeometry(-1), armGeometry(1)], eye: new THREE.SphereGeometry(1, 10, 8), faceTex: watcherFace(), sprite: radialSprite(64) };
-  // smoke seeds around the hem
-  const N = 70, pos = new Float32Array(N * 3), seed = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { const a = Math.random() * PI * 2, r = 0.2 + Math.random() * 0.45; pos.set([Math.sin(a) * r, 0, Math.cos(a) * r], i * 3); seed.set([Math.random(), Math.random(), Math.random()], i * 3); }
-  GEO.smoke = new THREE.BufferGeometry(); GEO.smoke.setAttribute('position', new THREE.BufferAttribute(pos, 3)); GEO.smoke.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
-  return GEO;
-}
+// it is only as solid as it needs to be: it frays where it meets the ground, and it can come apart into smoke
+const FRAY = (u) => (s) => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ float fn = rgn(vFl*vec3(17.0,5.0,17.0) + vec3(0.0,-uT*0.12,0.0))*0.6 + rgn(vFl*41.0)*0.4; if (fn < 0.78*smoothstep(0.55, 0.0, vFl.y)) discard; if (uDis > 0.001 && fn < uDis*1.08) discard; if (abs(vSf.y - 0.02) < 0.004) { float an = atan(vFl.x, vFl.z), sd = vFl.x > 0.0 ? 4.0 : 11.0; vec3 q = vec3(cos(an)*2.6 + sd, 1.0, sin(an)*2.6); float h = 0.03 + 0.62*pow(rgn(q*1.3), 1.7) + 0.16*(rgn(q*5.0) - 0.3) + 0.05*rgn(q*19.0); if (vFl.y < h) discard; float o = rgn(vec3(cos(an)*3.4 + sd, vFl.y*3.1, sin(an)*3.4)) + 0.1*(rgn(vFl*vec3(60.0,18.0,60.0)) - 0.5); if (vFl.y < 1.2 && o > 0.8 + 0.12*smoothstep(0.7, 1.2, vFl.y)) discard; } }').replace('uniform float uRim;', 'uniform float uRim, uT, uDis;'); };
+const stuff = (u) => { const m = meat('watcher', { grain: 1, rim: { value: 0.045 }, env: 0.75 }), f = FRAY(u), a = m.onBeforeCompile, [k, b] = m.userData.litePatch; m.onBeforeCompile = (s) => { a(s); f(s); }; m.userData.litePatch = [k, (s) => { b(s); f(s); }]; return m; };
+let SMOKE = null; const smokeGeo = () => { if (SMOKE) return SMOKE; const N = 70, pos = new Float32Array(N * 3), seed = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * PI * 2, r = 0.2 + Math.random() * 0.45; pos.set([Math.sin(a) * r, 0, Math.cos(a) * r], i * 3); seed.set([Math.random(), Math.random(), Math.random()], i * 3); } SMOKE = new THREE.BufferGeometry(); SMOKE.setAttribute('position', new THREE.BufferAttribute(pos, 3)); SMOKE.setAttribute('seed', new THREE.BufferAttribute(seed, 3)); SMOKE.map = radialSprite(64); return SMOKE; };
+const LOD = [[0.022, 0.055], [3, 7]], T1 = V(), T2 = V(), T3 = V(), T4 = V();
 
 export class WatcherModel {
-  constructor(lite) {
-    const G = geos(lite), root = (this.root = new THREE.Group()), lean = (this.lean = new THREE.Group()); root.add(lean);
-    this.u = { uT: { value: 0 }, uDis: { value: 0 }, uWake: { value: 0 } };
-    // ---- shroud and arms
-    this.cloth = this.fray(new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.93, side: THREE.DoubleSide }), true);
-    const sh = mesh(G.shroud, this.cloth); lean.add(sh);
-    this.arms = G.arms.map((parts, k) => { const g = new THREE.Group(), s = k ? 1 : -1; g.position.set(s * 0.27, 1.8, 0.02); for (const p of parts) g.add(flesh(p)); lean.add(g); return g; });
-    // ---- face
-    const head = (this.head = new THREE.Group()); head.position.set(0, 2.2, 0.085); lean.add(head);
-    this.porcelain = this.fray(new THREE.MeshStandardMaterial({ map: G.faceTex, color: 0xd8d4ca, roughness: 0.42, emissive: 0xaab4c0, emissiveMap: G.faceTex, emissiveIntensity: 0.012 }), false);
-    this.porcelain.side = THREE.DoubleSide; this.maskGeo = G.face; this.face = new THREE.Group(); head.add(this.face); this.doors = G.halves.map((g, k) => { const d = new THREE.Group(); d.position.x = (k ? 1 : -1) * 0.092; d.add(mesh(g, this.porcelain)); this.face.add(d); return d; });
-    this.inner = flesh(G.in); this.inner.position.set(0, 0.0, -0.022); this.inner.scale.setScalar(0.9); head.add(this.inner); this.neck = flesh(G.neck); lean.add(this.neck);
-    this.more = G.arms.map((parts, k) => { const g = new THREE.Group(), s = k ? 1 : -1; g.position.set(s * 0.13, 1.42, 0.08); for (const p of parts) g.add(flesh(p)); g.scale.setScalar(0.72); lean.add(g); return g; });
-    const dark = new THREE.MeshBasicMaterial({ color: 0x010101 });
-    this.eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.52, 0.5), fog: true, transparent: true });
-    this.eyes = [];
-    for (const s of [-1, 1]) { const o = new THREE.Mesh(G.eye, dark); o.scale.set(0.025, 0.031, 0.013); o.position.set(s * 0.035 - s * 0.092, 0.026, 0.053); this.doors[s > 0 ? 1 : 0].add(o); const e = new THREE.Mesh(G.eye, this.eyeMat); e.scale.setScalar(0.0062); e.position.set(s * 0.035 - s * 0.092, 0.026, 0.069); this.doors[s > 0 ? 1 : 0].add(e); this.eyes.push(e); }
-    this.mouth = new THREE.Mesh(G.eye, dark); this.mouth.position.set(0, -0.088, 0.055); head.add(this.mouth);
-    // ---- smoke
-    if (!lite) {
-      this.smokeMat = new THREE.ShaderMaterial({
-        uniforms: { ...this.u, map: { value: G.sprite }, scale: { value: 400 }, fogD: { value: 0.03 } }, transparent: true, depthWrite: false,
-        vertexShader: `attribute vec3 seed; uniform float uT, scale, uWake, uDis; varying float vA; varying float vD; void main(){ float l = fract(uT*(0.05+seed.x*0.06)*(1.0+uWake*4.0) + seed.y); vec3 p = position*(1.0+l*0.8); p.y = 0.05 + l*(0.35+seed.z*0.5 + uDis*1.8); p.x += sin(uT*0.4+seed.z*20.0)*0.08*l; p.z -= uWake*l*0.9; vA = sin(l*3.14159)*(0.32 + uDis*0.35); vec4 mv = modelViewMatrix*vec4(p,1.0); vD = -mv.z; gl_PointSize = scale*(0.16+seed.x*0.26+uDis*0.2)/-mv.z; gl_Position = projectionMatrix*mv; }`,
-        fragmentShader: `uniform sampler2D map; uniform float fogD; varying float vA, vD; void main(){ float a = texture2D(map, gl_PointCoord).a*vA; a *= exp(-vD*vD*fogD*fogD); gl_FragColor = vec4(vec3(0.006,0.007,0.009), a); }`,
-      });
-      this.smoke = new THREE.Points(G.smoke, this.smokeMat); this.smoke.frustumCulled = false; this.smoke.renderOrder = 4; root.add(this.smoke);
+  constructor(lite, plain = false) {
+    const root = (this.root = new THREE.Group()), made = geometry(!!lite, plain), g = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; }; this.lite = lite; this.u = { uT: { value: 0 }, uDis: { value: 0 }, uWake: { value: 0 } }; const { B, mesh } = hang(made, stuff(this.u), root, lite, LOD); Object.assign(this, { B, mesh });
+    this.eyeMat = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }); const e = (this.shine = new THREE.SkinnedMesh(made.shine, this.eyeMat)); e.bind(mesh.skeleton, mesh.bindMatrix); e.boundingSphere = made.geo.boundingSphere.clone(); e.userData.dynamic = e.userData.noAO = true; root.add(e);
+    this.head = g(B.head, 0, EY - J.head[1][1], EZ + 0.06); this.inner = g(B.eye, 0, 0, 0.1);
+    if (!lite) { // smoke, where there would be feet
+      this.smokeMat = new THREE.ShaderMaterial({ uniforms: { ...this.u, map: { value: smokeGeo().map }, scale: { value: 400 }, fogD: { value: 0.03 } }, transparent: true, depthWrite: false,
+        vertexShader: 'attribute vec3 seed; uniform float uT, scale, uWake, uDis; varying float vA; varying float vD; void main(){ float l = fract(uT*(0.05+seed.x*0.06)*(1.0+uWake*4.0) + seed.y); vec3 p = position*(1.0+l*0.8); p.y = 0.05 + l*(0.35+seed.z*0.5 + uDis*1.8); p.x += sin(uT*0.4+seed.z*20.0)*0.08*l; p.z -= uWake*l*0.9; vA = sin(l*3.14159)*(0.32 + uDis*0.35); vec4 mv = modelViewMatrix*vec4(p,1.0); vD = -mv.z; gl_PointSize = scale*(0.16+seed.x*0.26+uDis*0.2)/-mv.z; gl_Position = projectionMatrix*mv; }',
+        fragmentShader: 'uniform sampler2D map; uniform float fogD; varying float vA, vD; void main(){ float a = texture2D(map, gl_PointCoord).a*vA; a *= exp(-vD*vD*fogD*fogD); gl_FragColor = vec4(vec3(0.006,0.007,0.009), a); }' });
+      this.smoke = new THREE.Points(smokeGeo(), this.smokeMat); this.smoke.frustumCulled = false; this.smoke.renderOrder = 4; root.add(this.smoke); }
+    for (const q of ['wrL', 'wrR']) B[q].scale.setScalar(1.18); B.head.scale.setScalar(1.12); this.pose(0, 0);
+  }
+  // wake: 0 shut, 1 open. dis: 0 there, 1 smoke. stare: how long you have been looking, 0..1. wrap: it brings the edges round behind you.
+  // look: [x, y] where the big one is pointing. maw: what the pupil opens into
+  pose(wake, dis, t = 0, { stare = 0, wrap = 0, look = null, maw = null, crack = null } = {}) {
+    const B = this.B, u = this.u, q = Math.floor(t * 12) / 12, e = ss((wake - 0.12) / 0.8), j = wake * 0.05, op = crack ?? Math.max(ss((wake - 0.02) / 0.5), 0.3 * stare * stare + 0.05 * stare * Math.max(0, Math.sin(t * 21))), br = Math.sin(t * 0.9) * 0.004; u.uWake.value = wake; u.uDis.value = dis; u.uT.value = t;
+    B.hip.position.copy(B.hip.home); B.hip.position.y += 0.03 * Math.sin(t * 2.1) * e; B.hip.rotation.set(0.12 * e, 0, Math.sin(q * 31) * j * 0.7); B.tail1.rotation.set(0.35 * e + 0.12 * Math.sin(t * 3.1) * e, 0, 0.14 * Math.sin(t * 2.3) * e); B.tail2.rotation.set(0.5 * e + 0.2 * Math.sin(t * 3.1 - 1) * e, 0, 0.2 * Math.sin(t * 2.3 - 1) * e); B.chest.rotation.set(0.17 * e + br, Math.sin(q * 19) * j, 0); B.chest.scale.setScalar(1 + br);
+    B.neck.rotation.set(0.34 * e, 0, Math.sin(q * 27) * j * 1.4); B.head.position.copy(B.head.home); B.head.position.y += 0.1 * e; B.head.position.z += 0.05 * e; B.head.rotation.set(-0.56 * e + 0.05 * stare + Math.sin(q * 41) * j, Math.sin(q * 23) * j, 0.16 * stare * (1 - e) + Math.sin(q * 33) * j * 2.2, 'YXZ');
+    // the lid. It is laced, and the lacing gives
+    const tw = Math.sin(q * 37) * 0.06 * e; B.lidL.rotation.set(0, -1.42 * op - tw, 0.1 * op); B.lidR.rotation.set(0, 1.42 * op - tw, -0.1 * op); const l = look || [0, 0], w = maw ?? ss((wake - 0.72) / 0.28) * 0.8; B.eye.rotation.set(clamp(-l[1], -0.5, 0.5) + 0.02 * Math.sin(q * 43), clamp(l[0], -0.55, 0.55) + 0.03 * Math.sin(q * 29), 0); B.eye.position.copy(B.eye.home); B.eye.position.z += -0.012 * (1 - op) + 0.018 * e; { const m = 0.55 + 0.45 * op + 1.75 * w; B.maw.scale.set(m, m, 0.6 + 0.4 * w); }
+    // the arms: crossed on its chest, or as wide as they go, or round the back of you
+    const R = this.root; R.updateMatrixWorld(true); const C = B.chest; for (const [n, s] of SIDE) { /* folded up small while it is shut, or the elbows show */ for (const k of ['el', 'wr']) B[k + n].position.copy(B[k + n].home).multiplyScalar(lerp(0.72, 1, e));
+      const jit = (a, k) => Math.sin(q * a + s * k) * 0.05 * e, shut = T1.set(s * 0.012, 1.5 + (s > 0 ? 0.04 : -0.06), 0.212), wide = T2.set(s * (0.98 - 0.66 * wrap) + jit(17, 2), 2.0 + 0.1 * Math.sin(t * 1.7 + s) - 0.12 * wrap + jit(23, 1), 0.36 + 0.86 * wrap); shut.lerp(wide, e); shut.z += 0.12 * Math.sin(e * PI); T3.set(s * lerp(-1, 0.75, e), lerp(-0.6, 0.25, e), lerp(-0.4, -0.75 + 0.7 * wrap, e)); ik(R, B['sh' + n], B['el' + n], B['wr' + n], shut, T3);
+      T1.set(-s, 0.28 * s + 0.12, 0.1).lerp(T3.set(s * (0.62 - 1.2 * wrap), -0.18 - 0.1 * Math.sin(q * 11 + s), 0.9), e); T2.set(0, 0.05, -1).lerp(T3.set(-s * 0.5, -0.85, -0.25), e); aim(R, B['wr' + n], T1, T2); for (const i of FING) { const th = i === 4, sp = th ? -s * 0.75 : (i - 1.5) * lerp(0.05, 0.2, e), cu = lerp(0.12, 0.34, e) + e * 0.16 * Math.sin(q * 19 + i * 1.7 + s); B[`f${i}${n}`].rotation.set(-(th ? 0.1 : cu * 0.6), 0, th ? sp : sp); B[`g${i}${n}`].rotation.set(-cu * (th ? 0.6 : 1.1) - 0.1, 0, 0); }
+      // and the skin goes with them
+      const [cs, ce, cw, cx, cy] = ['cs', 'ce', 'cw', 'cx', 'cy'].map((k) => B[k + n]), to = (b, o) => C.worldToLocal(o.setFromMatrixPosition(b.matrixWorld)); B['sh' + n].updateWorldMatrix(true, true); C.updateWorldMatrix(false, false); cs.position.copy(cs.home); ce.position.copy(ce.home).lerp(to(B['el' + n], T4), e); cw.position.copy(cw.home).lerp(to(B['g1' + n], T4), e); const sw = (k, a) => a * e * Math.sin(t * 2.9 + k + s), lift = -0.17 * e; cs.rotation.set(lift, s * 1.55 * e, 0); ce.rotation.set(lift + sw(0, 0.07), s * lerp(0, 1.3, e), sw(1, 0.06), 'YXZ'); cw.rotation.set(lift * 0.4 + sw(2, 0.1), s * lerp(0, 2.55 + 0.4 * wrap, e), sw(3, 0.09), 'YXZ'); cx.rotation.set(sw(-1, 0.16) + 0.12 * e, 0, sw(0, 0.1)); cy.rotation.set(sw(1, 0.2), 0, sw(2, 0.13));
     }
-    this.open = 0; this.armUp = 0; this.pose(0, 0);
+    if (this.smoke) this.smoke.visible = dis < 0.98; this.shine.visible = dis < 0.35; this.open = op;
   }
-  // hem fraying, dissolve, and a thin cold rim so it separates from the dark
-  fray(m, hem) {
-    const u = this.u;
-    m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP; uniform float uT, uWake;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLP = position; ${hem ? 'float sw = max(0.0, 1.0 - position.y/1.5); float tt = floor(uT*12.0)/12.0; transformed.x += sin(tt*9.0 + position.y*5.0)*0.06*sw*uWake; transformed.z -= (0.45*sw*sw + sin(tt*13.0+position.x*9.0)*0.05*sw)*uWake;' : ''}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLP; uniform float uT, uDis;\n${NOISE}`)
-        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-          float fn = vn3(vLP*vec3(17.0,5.0,17.0) + vec3(0.0,-uT*0.12,0.0))*0.6 + vn3(vLP*41.0)*0.4;
-          ${hem ? 'if (fn < 0.80*smoothstep(0.62, 0.0, vLP.y)) discard;' : ''}
-          if (uDis > 0.001 && fn < uDis*1.08) discard;`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          ${hem ? `{ // wet cloth: long vertical creases plus a coarse weave
-            vec3 q = vLP*vec3(26.0, 2.6, 26.0) + vec3(0.0, 0.0, vLP.y*3.0); float e = 0.35, c0 = vn3(q) + 0.5*vn3(q*2.3);
-            float cx = vn3(q + vec3(e,0.,0.)) + 0.5*vn3((q + vec3(e,0.,0.))*2.3) - c0, cz = vn3(q + vec3(0.,0.,e)) + 0.5*vn3((q + vec3(0.,0.,e))*2.3) - c0;
-            float wv = vn3(vLP*210.0) - 0.5; normal = normalize(normal - (viewMatrix*vec4(cx + wv*0.12, wv*0.1, cz, 0.0)).xyz*1.7); }` : ''}`)
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          ${hem ? 'diffuseColor.rgb *= 0.35 + 1.1*vn3(vLP*vec3(9.0,1.6,9.0) + 4.0);' : ''}`)
-        .replace('#include <opaque_fragment>', `float rim = pow(max(0.0, 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.0); outgoingLight += vec3(0.05,0.06,0.075)*rim*${hem ? '0.35' : '0.2'};\n#include <opaque_fragment>`);
-    };
-    m.customProgramCacheKey = () => `fray${hem ? 1 : 0}`;
-    return m;
-  }
-  // wake 0..1 raises the arms and opens the jaw; dis 0..1 dissolves it to smoke
-  pose(wake, dis, t = 0) {
-    this.u.uWake.value = wake; this.u.uDis.value = dis; this.u.uT.value = t;
-    const q = Math.floor(t * 12) / 12, j = wake * 0.09;
-    this.lean.rotation.x = 0.34 * wake;
-    this.lean.rotation.z = Math.sin(q * 31) * j * 0.6;
-    this.arms.forEach((a, k) => { const s = k ? 1 : -1; a.rotation.set(-1.42 * wake + Math.sin(q * 23 + k * 2) * j * 2, 0, s * (0.05 + 0.2 * wake) + Math.sin(q * 17 + k) * j); });
-    this.head.rotation.set(-0.3 * wake + Math.sin(q * 41) * j, 0, Math.sin(q * 27) * j * 2.4 * (wake > 0.5 ? 1 : 0));
-    // the face opens, and the rest of it comes out
-    const o = Math.max(0, Math.min(1, (wake - 0.25) / 0.6)), e = o * o * (3 - 2 * o); this.doors.forEach((d, k) => { const s = k ? 1 : -1; d.rotation.set(0, s * (1.75 * e + 0.05 * Math.sin(q * 33 + k) * e), s * 0.16 * e); }); this.mouth.visible = wake < 0.3; this.mouth.scale.set(0.012, 0.003 + 0.02 * wake, 0.02); this.inner.visible = wake > 0.02; this.inner.scale.setScalar(0.9 + 0.32 * e);
-    this.head.position.set(Math.sin(q * 19) * 0.05 * e, 2.2 + 0.1 * e, 0.085 + 0.44 * e); this.neck.visible = e > 0.01; if (this.neck.visible) { const n = this.neck, h = this.head.position; n.position.set(0, 2.06, -0.02); n.scale.set(1, 1, 1); n.rotation.set(-Math.atan2(h.y - n.position.y - 0.03, h.z - n.position.z), Math.atan2(h.x, h.z), 0, 'YXZ'); n.scale.z = n.position.distanceTo(h) * 0.98; }
-    this.more.forEach((a, k) => { const s = k ? 1 : -1; a.visible = wake > 0.12; a.rotation.set(-1.15 * e + Math.sin(q * 29 + k * 3) * 0.22 * e, s * 0.1, s * (0.08 + 0.5 * e + 0.2 * Math.sin(q * 11 + k * 2) * e)); });
-    const solid = dis < 0.3; for (const a of this.arms) a.visible = solid; if (!solid) { this.inner.visible = this.neck.visible = false; for (const a of this.more) a.visible = false; }
-    if (this.smoke) this.smoke.visible = dis < 0.98;
-  }
-  eyesGlow(k) { this.eyeMat.color.setRGB(0.55 + k * 5, 0.58 + k * 4.4, 0.56 + k * 3.6); for (const e of this.eyes) e.scale.setScalar(0.0062 * (1 + k * 0.55)); }
+  eyesGlow(k) { const o = this.open || 0; this.eyeMat.color.setRGB(0.4 + k * 1.35, 0.42 + k * 1.15, 0.34 + k * 0.6).multiplyScalar(clamp(o * 3)); }
 }
+let CROWD = null;
+// all of them at once, a long way off: one that has been set, to be drawn as many times as you like
+export function crowdOf() { if (!CROWD) { const m = new WatcherModel(true, true); m.pose(0, 0, 0, { stare: 1 }); CROWD = { geo: still(m, 2), mat: m.mesh.material }; } return CROWD; }

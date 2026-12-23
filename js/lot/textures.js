@@ -95,21 +95,3 @@ export function weather(x, w, h, amt = 0.5, seed = 3) { // rust streaks + grime 
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(16,12,8,${0.75 * amt})`); x.fillStyle = g; x.fillRect(0, 0, w, h);
 }
 
-// Watcher's face: cracked porcelain, wept black.
-export function watcherFace() {
-  const S = 512, c = canvas(S), x = c.getContext('2d');
-  const img = x.createImageData(S, S), d = img.data;
-  for (let y = 0; y < S; y++) for (let i = 0; i < S; i++) {
-    const n = fbm(i / S * 6, y / S * 6, 6, 4, 71), cr = Math.max(0, 1 - Math.abs(fbm(i / S * 5 + n, y / S * 5, 5, 4, 77) - 0.5) / 0.008), o = (y * S + i) * 4;
-    const k = (0.68 + n * 0.4) * (1 - cr * 0.7);
-    d[o] = 196 * k; d[o + 1] = 190 * k; d[o + 2] = 178 * k; d[o + 3] = 255;
-  }
-  x.putImageData(img, 0, 0);
-  // streaks running down from where the sockets sit (sphere UV: face centre at u=.25 for +z)
-  for (const u of [0.195, 0.305]) for (let i = 0; i < 9; i++) {
-    const px = (u + (hash(i, 5, 9) - 0.5) * 0.045) * S, y0 = 0.42 * S, l = (0.16 + hash(i, 6, 9) * 0.34) * S;
-    const g = x.createLinearGradient(0, y0, 0, y0 + l); g.addColorStop(0, 'rgba(4,3,4,.95)'); g.addColorStop(1, 'rgba(4,3,4,0)');
-    x.fillStyle = g; x.fillRect(px, y0, 2 + hash(i, 7, 9) * 6, l);
-  }
-  return tex(c, { repeat: false });
-}

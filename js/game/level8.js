@@ -37,7 +37,7 @@ export class Level8 extends FightLevel {
     const t = (this.tick = ticketModel(0)); t.position.copy(P.ticketAt); t.rotation.set(-E, 0, 0.35); this.scene.add(t); t.traverse((o) => { o.userData.dynamic = true; });
     P.dish.forEach((d) => { const g = plate(d.no, M); g.position.copy(d.at); g.visible = false; this.scene.add(g); d.food = g; }); P.seats.forEach((s, i) => { s.view = { x: s.x, y: s.y + 0.66, z: s.z, yaw: s.yaw, out: s.out, i }; });
     // the attendant, and the key on their belt
-    this.att = new Passenger(M, this.lite, 5); this.att.root.position.set(P.attendant.x, 0, P.attendant.z); this.att.pose({ sit: 1, seat: 0.5, nod: 0.45 }); this.scene.add(this.att.root); const k = (this.belt = keyModel(M)); k.scale.setScalar(1.15); k.position.set(-0.075, 0.135, 0.148); k.rotation.set(0.05, -0.35, 0.12); this.att.spine.add(k); k.traverse((o) => { o.userData.dynamic = true; });
+    this.att = new Passenger(M, this.lite, 6); this.att.root.position.set(P.attendant.x, 0, P.attendant.z); this.att.pose({ sit: 1, seat: 0.5, nod: 0.45 }); this.scene.add(this.att.root); const k = (this.belt = keyModel(M)); k.scale.setScalar(1.15); k.position.set(-0.085, -0.045, 0.128); k.rotation.set(0.05, -0.35, 0.12); this.att.B.s1.add(k); k.traverse((o) => { o.userData.dynamic = true; });
     this.cutCol = { x0: -0.42, x1: 0.42, z0: -9.34, z1: -9.22, h: 1, off: true }; W.ctx.colliders.push(this.cutCol); this.lamp = this.L.big; Object.assign(this.lamp, { distance: 7, decay: 1.6 }); this.lamp.color.setHex(0xffa850); this.ai = new Riders(this); this.build();
   }
   surface() { const z = zoneOf(this.g.player.pos); return z === 'platform' ? 'snow' : z === 'sleep' ? 'carpet' : z === 'gap' ? 'tile' : 'wood'; }

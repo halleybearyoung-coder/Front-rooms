@@ -6,7 +6,7 @@ import { lowDetail } from './cull.js';
 export const reflUniforms = () => ({ tRefl: { value: null }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 } });
 
 export class Reflector {
-  constructor(uniforms) { this.u = uniforms; this.cam = new THREE.PerspectiveCamera(); this.rt = null; this.d = new THREE.Vector3(); this.up = new THREE.Vector3(); this.pl = new THREE.Plane(); this.k = new THREE.Vector4(); this.q = new THREE.Vector4(); }
+  constructor(uniforms) { this.u = uniforms; this.cam = new THREE.PerspectiveCamera(); this.cam.userData.mirror = true; this.rt = null; this.d = new THREE.Vector3(); this.up = new THREE.Vector3(); this.pl = new THREE.Plane(); this.k = new THREE.Vector4(); this.q = new THREE.Vector4(); }
   off() { this.u.reflOn.value = 0; if (this.rt) { this.rt.dispose(); this.rt = null; } }
   render(renderer, scene, camera, scale, pixelRatio, hide, planeY = 0) {
     const u = this.u; if (!scale || camera.position.y < planeY + 0.05) { u.reflOn.value = 0; return; }

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mesh, rbox, lathe } from '../gfx/builder.js';
 import { beamMaterial } from '../gfx/shaders.js';
-import { WatcherModel } from '../lot/watcher.js';
+import { crowdOf } from '../lot/watcher.js';
 import { ROOMS } from '../motel/motel.js';
 import { TUN } from '../aqua/aqua.js';
 import { HALL } from '../cannery/cannery.js';
@@ -86,10 +86,10 @@ class House extends Haunt {
 class Lot extends Haunt {
   get first() { return 34; }
   constructor(...a) {
-    super(...a); const w = new WatcherModel(this.lite), N = (this.N = this.lite ? 26 : 44), sh = w.lean.children[0]; this.body = new THREE.InstancedMesh(sh.geometry, new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 1, side: THREE.DoubleSide }), N); this.mask = new THREE.InstancedMesh(w.maskGeo, new THREE.MeshStandardMaterial({ map: w.porcelain.map, color: 0xd8d4ca, roughness: 0.5, emissive: 0x8090a8, emissiveMap: w.porcelain.map, emissiveIntensity: 0.1 }), N); for (const m of [this.body, this.mask]) { m.frustumCulled = false; m.userData.shared = m.userData.always = true; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.root.add(m); } this.fog0 = this.W.scene.fog.density; this.o = new THREE.Object3D(); this.f = 0;
+    super(...a); const N = (this.N = this.lite ? 26 : 44), { geo, mat } = crowdOf(), m = (this.body = new THREE.InstancedMesh(geo, mat, N)); m.frustumCulled = false; m.userData.shared = m.userData.always = true; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.root.add(m); this.fog0 = this.W.scene.fog.density; this.o = new THREE.Object3D(); this.f = 0;
   }
-  crowd(lo, hi) { const p = this.p.pos, C = this.W.ctx.colliders, o = this.o, at = []; let n = 0; for (let i = 0; i < this.N * 6 && n < this.N; i++) { const a = i % 2 ? R() * PI * 2 : this.p.yaw + PI + r(-0.75, 0.75), d = r(lo, hi), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (at.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.15) || C.some((c) => !c.off && x > c.x0 - 0.35 && x < c.x1 + 0.35 && z > c.z0 - 0.35 && z < c.z1 + 0.35)) continue; at.push([x, z]); const h = r(0.92, 1.16); o.position.set(x, 0, z); o.rotation.set(0, Math.atan2(p.x - x, p.z - z), 0); o.scale.setScalar(h); o.updateMatrix(); this.body.setMatrixAt(n, o.matrix); o.translateY(2.2 * h); o.translateZ(0.085 * h); o.rotation.z = r(-0.3, 0.3); o.updateMatrix(); this.mask.setMatrixAt(n, o.matrix); n++; } for (const m of [this.body, this.mask]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.visible = true; } }
-  gone() { this.body.visible = this.mask.visible = false; }
+  crowd(lo, hi) { const p = this.p.pos, C = this.W.ctx.colliders, o = this.o, at = []; let n = 0; for (let i = 0; i < this.N * 6 && n < this.N; i++) { const a = i % 2 ? R() * PI * 2 : this.p.yaw + PI + r(-0.75, 0.75), d = r(lo, hi), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (at.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.15) || C.some((c) => !c.off && x > c.x0 - 0.35 && x < c.x1 + 0.35 && z > c.z0 - 0.35 && z < c.z1 + 0.35)) continue; at.push([x, z]); const h = r(0.92, 1.16); o.position.set(x, 0, z); o.rotation.set(0, Math.atan2(p.x - x, p.z - z), r(-0.05, 0.05), 'YXZ'); o.scale.setScalar(h); o.updateMatrix(); this.body.setMatrixAt(n, o.matrix); n++; } const m = this.body; m.count = n; m.instanceMatrix.needsUpdate = true; m.visible = true; }
+  gone() { this.body.visible = false; }
   end() { this.on = false; this.gone(); this.wait = r(80, 130); this.lv.fx.rainAmt = 1; }
   update(dt, live, calm) {
     const fog = this.W.scene.fog, L = this.lv.L; this.f += ((this.on ? 1 : 0) - this.f) * Math.min(1, dt * (this.on ? 0.9 : 0.35)); fog.density = this.fog0 * (1 + 1.5 * this.f); if (this.on && (!live || this.lv.watchers.hunting)) { this.end(); return; }

@@ -89,11 +89,11 @@ export class Level7 extends LevelBase {
   }
   startPose() { const p = this.g.player; p.pos.copy(this.P.start); p.gy = 0; p.vel.set(0, 0, 0); p.setView(0, -0.02); p.torch.on = true; p.torch.yaw = 0; }
   respawn() { const p = this.g.player; if (this.S.kNet >= 3) { p.pos.set(-13.6, 0, -11.6); p.setView(-0.65, 0); } else { p.pos.copy(this.P.start); p.setView(0, -0.02); } p.gy = 0; p.vel.set(0, 0, 0); if (this.ai.sim || !this.g.net.online) { this.ai.reset(); if (this.S.kCrank !== 'none' && this.S.kHits < 3) this.ai.start(1.2, -28.2); } }
-  // flattened: apron, boots, and a dial with nothing on it
+  // flattened: apron, boots, and a light that has gone out
   under() { const B = this.ai.B, Q = this.P.drops; return B.state === 'off' ? Q[0] : Q.reduce((a, d) => (Math.hypot(d.x - B.pos.x, d.z - B.pos.z) < Math.hypot(a.x - B.pos.x, a.z - B.pos.z) ? d : a)); }
   // holding it up on his back: s 1 → crushed double, 0 → nearly standing
-  heave(s, D, o = {}) { const m = this.ai.bark, B = this.ai.B, a = 1.1 * s, f = 1.25 * Math.sin(a) - 0.72, top = 1.12 - 0.62 * s + 1.25 * Math.cos(a) - 0.1; B.state = 'cut'; B.pos.set(D.x - Math.sin(B.yaw) * f, 0, D.z - Math.cos(B.yaw) * f); m.root.visible = true; m.root.position.copy(B.pos); m.root.rotation.set(0, B.yaw, 0, 'YXZ'); m.pose({ squash: s, t: this.time, ...o }); this.P.setDrop(D, top); return top; }
-  fold(k, D = this.under(), y0 = 1.6) { const m = this.ai.bark, B = this.ai.B, f = 0.3 - 1.6 * k; B.state = 'cut'; B.pos.set(D.x - Math.sin(B.yaw) * f, 0, D.z - Math.cos(B.yaw) * f); m.root.visible = true; m.root.position.set(B.pos.x, -0.16 * k, B.pos.z); m.root.rotation.set(-1.45 * k * k, B.yaw, 0, 'YXZ'); m.pose({ squash: 0.6 * (1 - k), stun: 0.4 * (1 - k), needle: 1 - k, lit: 1 - 0.9 * k }); this.P.setDrop(D, y0 + ((D.kind === 'cans' ? 0.42 : 0.5) - y0) * k * k); }
+  heave(s, D, o = {}) { const m = this.ai.bark, B = this.ai.B; B.state = 'cut'; m.root.position.set(0, 0, 0); m.root.rotation.set(0, 0, 0); m.pose({ squash: s, t: this.time, ...o }); const q = m.load.getWorldPosition(V()), f = q.z, top = q.y; B.pos.set(D.x - Math.sin(B.yaw) * f, 0, D.z - Math.cos(B.yaw) * f); m.root.visible = true; m.root.position.copy(B.pos); m.root.rotation.set(0, B.yaw, 0, 'YXZ'); m.pose({ squash: s, t: this.time, ...o }); this.P.setDrop(D, top); return top; }
+  fold(k, D = this.under(), y0 = 1.6) { const m = this.ai.bark, B = this.ai.B, f = 0.3 - 1.6 * k; B.state = 'cut'; B.pos.set(D.x - Math.sin(B.yaw) * f, 0, D.z - Math.cos(B.yaw) * f); m.root.visible = true; m.root.position.set(B.pos.x, 0.02 * k, B.pos.z); m.root.rotation.set(-1.45 * k * k, B.yaw, 0, 'YXZ'); m.pose({ squash: 0.6 * (1 - k), stun: 0.4 * (1 - k), needle: 1 - k, lit: 1 - 0.9 * k }); this.P.setDrop(D, y0 + ((D.kind === 'cans' ? 0.58 : 0.66) - y0) * k * k); }
 
   // ===================================================================== cutscenes
   async intro() {

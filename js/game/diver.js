@@ -5,7 +5,7 @@
 //  · A viewing light wound up in another room is brighter than you are. He will go and stand in front of it.
 // In co-op exactly one client simulates him (the lowest id in the building); everyone else follows its broadcast.
 import * as THREE from 'three';
-import { Diver, diverMaterials } from '../aqua/diver.js';
+import { Diver } from '../aqua/diver.js';
 import { washed } from '../aqua/materials.js';
 import { CASE, OFFICE, zoneAt } from '../aqua/aqua.js';
 import { blocked } from './watchers.js';
@@ -14,9 +14,9 @@ import { Habit } from './habit.js';
 const CELL = 0.3, X0 = -14, Z0 = -30.3, NX = 106, NZ = 134, PI = Math.PI;
 export class DiverAI {
   constructor(level) {
-    this.lv = level; this.g = level.g; this.L = level.L; const lite = !!this.g.gfx.q.lite; this.D = diverMaterials(lite); for (const m of Object.values(this.D)) if (m.isMeshStandardMaterial && !m.transparent) washed(m, level.M.wash, 0.9); this.model = new Diver(this.D, { lite }); level.scene.add(this.model.root);
+    this.lv = level; this.g = level.g; this.L = level.L; const lite = !!this.g.gfx.q.lite; this.model = new Diver(lite, (m) => washed(m, level.M.wash, 0.9)); level.scene.add(this.model.root);
     // his lamp stays in the scene for good: adding or removing a light would rebuild every shader
-    this.lamp = this.model.light; this.lamp.removeFromParent(); level.scene.add(this.lamp); this.pos = new THREE.Vector3(CASE.x, 0, CASE.z); this.rot = PI / 2; this.y = 0.32; this.state = 'case'; this.t = 0; this.path = []; this.speed = 0; this.walk = 0; this.seen = 0; this.hold = 0; this.near = 99; this.sees = false; this.remote = null; this.sim = true; this.v = new THREE.Vector3(); this.pv = new THREE.Vector3(); this.others = {}; this.yaw = 0; this.habit = new Habit(); this.buildGrid(); this.draw(0, 0);
+    this.lamp = new THREE.PointLight(0x7dffd0, 0, 5, 1.8); level.scene.add(this.lamp); this.pos = new THREE.Vector3(CASE.x, 0, CASE.z); this.rot = PI / 2; this.y = 0.32; this.state = 'case'; this.t = 0; this.path = []; this.speed = 0; this.walk = 0; this.seen = 0; this.hold = 0; this.near = 99; this.sees = false; this.remote = null; this.sim = true; this.v = new THREE.Vector3(); this.pv = new THREE.Vector3(); this.others = {}; this.yaw = 0; this.habit = new Habit(); this.buildGrid(); this.draw(0, 0);
   }
   // ------------------------------------------------------------ getting around
   buildGrid() {
@@ -43,6 +43,7 @@ export class DiverAI {
 
   // ------------------------------------------------------------ where he starts
   reset(far = true) {
+    this.model.mend();
     if (this.lv.S.uKey === 'none') { this.state = 'case'; this.pos.set(CASE.x, 0, CASE.z); this.y = 0.32; this.rot = PI / 2; this.seen = 0; this.draw(0, 0); return; } this.y = 0; this.seen = 0; this.path = []; this.speed = 0; this.hold = 2.5; const p = this.g.player.pos; if (far) { const spots = [[0, -21], [-12, -8], [-4.6, 2.6], [0, -8], [6.4, -18.4]].sort((a, b) => Math.hypot(b[0] - p.x, b[1] - p.z) - Math.hypot(a[0] - p.x, a[1] - p.z)); this.pos.set(spots[1][0], 0, spots[1][1]); } this.set('patrol'); this.pick();
   }
   place(x, z, rot, y = 0) { this.pos.set(x, 0, z); this.rot = rot; this.y = y; this.path = []; this.speed = 0; }
@@ -81,9 +82,11 @@ export class DiverAI {
     const A = g.audio; if (A.ok) { A.regulator(this.pos, this.awake && this.state !== 'cut' ? Math.max(0, 1 - this.near / 13) * (this.state === 'hunt' ? 1 : 0.6) : 0, this.state === 'hunt'); const st = Math.floor(this.walk / 0.56); if (st !== this._st) { this._st = st; if (this.near < 22) A.boot(this.pos, this.state === 'hunt' ? 1.1 : 0.75); if (Math.random() < 0.4) A.hit('metal', { pos: this.pos, gain: 0.3, rate: 0.55, ref: 3, rev: 0.8, at: 0.06 }); if (this.state === 'hunt') g.player.shake = Math.max(g.player.shake, 0.4 * Math.max(0, 1 - this.near / 9)); } }
   }
   draw(dt, t) {
-    const s = this.state, k = Math.min(1, this.speed / 1.5), h = s === 'hunt', c = this.cut || {}; this.model.root.position.set(this.pos.x, this.y, this.pos.z); this.model.root.rotation.y = this.rot; this.model.pose(dt || 0.016, s === 'case' ? 0 : t, { walk: c.walk ?? k, reach: c.reach ?? (h ? (this.near < 3.4 ? 1 : 0.3) : 0), stoop: c.stoop ?? (h ? 0.55 : s === 'case' ? 0 : 0.18), yaw: c.yaw ?? (s === 'case' ? 0 : this.yaw), pitch: c.pitch ?? (s === 'case' ? 0.12 : 0.06 - 0.14 * this.g.audio.speaking('diver')), phase: this.walk * 5.6, snap: !dt });
-    const on = c.glow ?? (s === 'case' || s === 'off' ? 0 : h ? 1.0 : s === 'notice' ? 0.85 : 0.55), U = this.D.inside.uniforms; this.glow = (this.glow ?? 0) + (on - (this.glow ?? 0)) * Math.min(1, (dt || 1) * 5); U.t.value = t; U.glow.value = 0.05 + this.glow; U.near.value = c.jaw ?? Math.min(1, (h ? Math.max(0, 1 - this.near / 4) : 0) + 0.8 * this.g.audio.speaking('diver'));
-    const f = this.v.set(Math.sin(this.rot + this.yaw), 0, Math.cos(this.rot + this.yaw)); this.lamp.position.set(this.pos.x + f.x * 0.72, this.y + 1.66, this.pos.z + f.z * 0.72); this.lamp.intensity = this.glow * 1.3 * (c.lamp ?? 1); this.model.root.visible = s !== 'off' && (!this.L.vis || this.L.vis.has(zoneAt(this.pos.x, this.pos.z)) || s === 'cut');
+    const s = this.state, k = Math.min(1, this.speed / 1.5), h = s === 'hunt', c = this.cut || {}, U = this.model, on = c.glow ?? (s === 'case' || s === 'off' ? 0 : h ? 1.0 : s === 'notice' ? 0.85 : 0.55), said = this.g.audio.speaking('diver'), p = this.g.player.pos; this.glow = (this.glow ?? 0) + (on - (this.glow ?? 0)) * Math.min(1, (dt || 1) * 5); U.root.position.set(this.pos.x, this.y, this.pos.z); U.root.rotation.y = this.rot;
+    // when he has seen you he looks at you. The rest of the time he looks at everything
+    const a = Math.atan2(p.x - this.pos.x, p.z - this.pos.z) - this.rot - this.yaw, eye = c.eye ?? (h || s === 'notice' || (s === 'case' && this.near < 3) ? [Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(a), Math.cos(a)))), -0.12] : null), talk = c.jaw ?? said;
+    U.pose(dt || 0.016, s === 'case' ? 0 : t, { walk: c.walk ?? k, reach: c.reach ?? (h ? (this.near < 3.4 ? 1 : 0.3) : 0), stoop: c.stoop ?? (h ? 0.55 : s === 'case' ? 0 : 0.18), yaw: c.yaw ?? (s === 'case' ? 0 : this.yaw), pitch: c.pitch ?? (s === 'case' ? 0.12 : 0.06 - 0.14 * said), phase: this.walk * 5.6, snap: !dt, glow: this.glow, eye, burst: c.burst ?? (h ? 0.2 + 0.32 * Math.max(0, 1 - this.near / 5) : 0), gape: talk > 0.04 ? talk : null, squash: c.squash ?? 0 });
+    const f = this.v.set(Math.sin(this.rot + this.yaw), 0, Math.cos(this.rot + this.yaw)); this.lamp.position.set(this.pos.x + f.x * 0.72, this.y + 1.66, this.pos.z + f.z * 0.72); this.lamp.intensity = this.glow * 1.3 * (c.lamp ?? 1); U.root.visible = s !== 'off' && (!this.L.vis || this.L.vis.has(zoneAt(this.pos.x, this.pos.z)) || s === 'cut');
   }
   // ------------------------------------------------------------ co-op
   broadcast() { return this.sim && this.awake ? { dv: [this.pos.x.toFixed(2), this.pos.z.toFixed(2), this.rot.toFixed(2), this.state === 'cut' ? 'patrol' : this.state, this.seen.toFixed(2)].join('|') } : { dv: null }; }

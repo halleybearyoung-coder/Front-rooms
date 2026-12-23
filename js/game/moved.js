@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { canvasMat } from '../gfx/builder.js';
 import { POOL } from '../lot/lot.js';
+import { helmet } from '../aqua/diver.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, R = Math.random, r = (a, b) => a + R() * (b - a), ss = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, bump = (x, z, cx, cz, a, b) => Math.exp(-(((x - cx) / a) ** 2) - ((z - cz) / b) ** 2);
 // a bit of open floor in front of you, near to far; the first one you could walk to in a straight line
@@ -41,7 +42,7 @@ const WHAT = {
   2: (g, L) => { const W = L.watchers, w = W.list.filter((o) => o.state === 'still' && dist(g, o.pos) > 6).sort((a, b) => dist(g, a.pos) - dist(g, b.pos))[0], q = w && !L.L.safeLamp(g.player.pos) && ahead(g, L, 4.2, 5.6, 0.5); if (!q || L.L.lamps.some((l) => l.level > 0.55 && Math.hypot(l.x - q.x, l.z - q.z) < POOL + 0.5)) return; w.home.set(q.x, 0, q.z); w.pos.copy(w.home); w.stare = 0; w.cool = 1.2; W.face(w); W.draw(w, L.time); },
   3: (g, L) => { const q = ahead(g, L, 2.1, 3.3, 0.4, 0.3); return q && leave(g, L, () => towel(!!g.gfx.q.lite), q, 0.004); },
   // his helmet, on the floor, without him in it
-  5: (g, L) => { const q = ahead(g, L, 1.9, 3.2, 0.4), H = L.ai.model.helm; if (!q || L.ai.state === 'case') return; return leave(g, L, () => { const o = new THREE.Group(), c = H.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); o.add(c); c.updateMatrixWorld(true); const b = new THREE.Box3(), s = V(0, 0, 0); for (const k of [...c.children]) { b.setFromObject(k).getSize(s); if (s.y > 0.62) k.removeFromParent(); } c.position.y = 0.05; c.rotation.x = -0.12; return o; }, q); },
+  5: (g, L) => { const q = ahead(g, L, 1.9, 3.2, 0.4); if (!q || L.ai.state === 'case') return; return leave(g, L, () => { const o = new THREE.Group(), c = helmet(!!g.gfx.q.lite, L.ai.model.mat); c.position.y = 0.045; c.rotation.x = -0.12; o.add(c); return o; }, q); },
   // a prize that nobody has won, standing up
   6: (g, L) => { const q = L.wave().max && ahead(g, L, 3.0, 4.6, 0.35), d = q && spare(L); if (!d) return; d.hook = -1; d.hp = 2; return statue(g, L, d, q, { eyes: 0.9, tilt: 0.35, nod: 0.1 }, () => { L.ai.set(d, 'run'); g.audio.giggle(d.pos); }); },
   7: (g, L) => { const q = L.wave().max && ahead(g, L, 3.2, 5, 0.4), d = q && spare(L); if (!d) return; d.hp = 2; d.sp = 1.25; return statue(g, L, d, q, { eyes: 0.5, hung: 0, tilt: 0.25 }, () => L.ai.set(d, 'walk'), { until: 2.0 }); },
