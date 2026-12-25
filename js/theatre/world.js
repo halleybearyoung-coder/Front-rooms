@@ -6,6 +6,7 @@ import { PierFX } from '../pier/fx.js';
 import { makeTheatreMaterials } from './materials.js';
 import { buildTheatre, setSeatMaterials, groundAt, zoneOf, SY, CHAND, FW } from './theatre.js';
 import { TheatreLighting } from './lighting.js';
+import { buildBackstage } from './backstage.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0)), PI = Math.PI, R = Math.random, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (k) => { k = clamp(k); return k * k * (3 - 2 * k); };
 class TheatreFX extends PierFX {
@@ -56,6 +57,6 @@ class TheatreFX extends PierFX {
 }
 export async function buildTheatreWorld(gfx, M0, progress = () => {}) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020203); scene.fog = new THREE.FogExp2(0x1a0c0a, 0.012); const M = await makeTheatreMaterials(M0, progress), ctx = { scene, M, b: new Batcher((x, z, w) => (w > 13 ? 900 : Math.floor((z + 40) / 5.2) * 9 + Math.floor((x + 20) / 6.7))), colliders: [], walls: [], quality: gfx.q }; setSeatMaterials(M); progress('the house'); await tick();
-  const P = buildTheatre(ctx); await tick(); ctx.b.build(scene); progress('the lamps'); await tick(); const lights = new TheatreLighting(ctx, P), fx = new TheatreFX(ctx, P, lights); fx.ctxM = M; progress('the audience'); await tick();
+  const P = buildTheatre(ctx); await tick(); ctx.b.build(scene); P.house = new THREE.Group(); for (const o of scene.children.slice()) if (!o.isLight && !o.target) P.house.add(o); scene.add(P.house); ctx.hides = ctx.walls.length ? ctx.walls : ctx.colliders.filter((k) => k.h); progress('behind the scenes'); await tick(); P.bs = buildBackstage({ ...ctx, M0 }); P.plans = [P.bs.plan]; progress('the lamps'); await tick(); const lights = new TheatreLighting(ctx, P), fx = new TheatreFX(ctx, P, lights); fx.ctxM = M; progress('the audience'); await tick();
   const setQuality = (q) => { fx.setQuality(q); lights.setLite(!!q.lite); }, probe = () => { if (gfx.q.lite) return; const h = [fx.beam, fx.straw, fx.sparkPts, fx.dust, ...fx.cones]; gfx.captureEnvironment(new THREE.Vector3(0, 3.2, 1.5), h); scene.environmentIntensity = 0.62; }, dispose = () => { fx.refl.off(); }; return { scene, ctx, P, M, lights, fx, setQuality, probe, dispose };
 }

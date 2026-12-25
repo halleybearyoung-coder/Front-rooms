@@ -20,9 +20,13 @@ export const ROOMS = {
   pass: { x0: -7.08, x1: 2.92, z0: -33.9, z1: -32.5, h: 3.4 },
   giant: { x0: 7.08, x1: 7.08 + 9.84 * BIG, z0: -18 - 3.92 * BIG, z1: -18 + 3.92 * BIG, h: 2.9 * BIG },
   lift: { x0: 4.05, x1: 5.95, z0: -38.1, z1: -36.16, h: 2.45 },
+  ulift: { x0: 4.05, x1: 5.95, z0: -118.1, z1: -116.16, h: 2.45 },
 };
-export function zoneOf(p) { for (const k in ROOMS) { const r = ROOMS[k]; if (p.x >= r.x0 - 0.08 && p.x <= r.x1 + 0.08 && p.z >= r.z0 - 0.08 && p.z <= r.z1 + 0.08) return k; } return 'hall'; }
-export const surfaceAt = (x, z) => { const k = zoneOf({ x, z }); return k === 'lift' ? 'metal' : k === 'hall' ? (Math.abs(x - 5) < 0.62 && z < 6.4 && z > -35 ? 'carpet' : 'wood') : k === 'back' || k === 'pass' ? 'wood' : k === 'flip' ? 'stone' : 'carpet'; };
+// the other floors. They are a long way off, past z -45, and each one has its own plan
+export const PLANS = []; export function register(plan) { if (!PLANS.some((q) => q.key === plan.key)) { PLANS.push(plan); for (const r of Object.values(plan.rooms)) ROOMS[r.id] = r; } else PLANS[PLANS.findIndex((q) => q.key === plan.key)] = plan; for (const r of Object.values(plan.rooms)) ROOMS[r.id] = r; return plan; }
+const BASE = Object.keys(ROOMS).filter((k) => k !== 'ulift'); export const cabAt = (p, dz) => p.x > 4 && p.x < 6 && p.z > -38.2 + dz && p.z < -36.09 + dz;
+export function zoneOf(p) { if (p.z < -45) { for (const q of PLANS) { if (q.cab !== undefined && cabAt(p, q.cab)) return 'ulift'; const k = q.at(p.x, p.z); if (k) return k; } for (const q of PLANS) if (q.last && p.z > q.z0 - 3 && p.z < q.z1 + 3) return q.last; return PLANS.length ? PLANS[0].ids[0] : 'hall'; } for (const k of BASE) { const r = ROOMS[k]; if (p.x >= r.x0 - 0.08 && p.x <= r.x1 + 0.08 && p.z >= r.z0 - 0.08 && p.z <= r.z1 + 0.08) return k; } return 'hall'; }
+export const surfaceAt = (x, z) => { const k = zoneOf({ x, z }); if (z < -45) { if (k === 'ulift') return 'metal'; const r = ROOMS[k]; if (r.step) return r.step; return r.wing === 'tile' ? 'stone' : r.cor && r.wing !== 'bare' && Math.abs(r.x1 - r.x0 > r.z1 - r.z0 ? z - r.cz : x - r.cx) < 0.55 ? 'carpet' : 'wood'; } return k === 'lift' ? 'metal' : k === 'hall' ? (Math.abs(x - 5) < 0.62 && z < 6.4 && z > -35 ? 'carpet' : 'wood') : k === 'back' || k === 'pass' ? 'wood' : k === 'flip' ? 'stone' : 'carpet'; };
 export const ceilAt = (x, z) => ROOMS[zoneOf({ x, z })].h;
 export const LIFT = { x: 5, z: -36, w: 1.4, h: 2.15 };
 export const ARM = new THREE.Vector3(); // (kept for the pictures)
@@ -37,7 +41,7 @@ export const AT = {
 export const to = (k, x, y, z) => V(x, y, z).applyMatrix4(AT[k]);
 
 // build something from Level 1 somewhere else, at another size or another way up
-function stamp(ctx, fn, mtx, keep = null, solid = null) {
+export function stamp(ctx, fn, mtx, keep = null, solid = null) {
   const g = new THREE.Group(), cols = [], b = {
     addGeo(geo, mat, o) { if (keep) { geo.computeBoundingBox(); const q = geo.boundingBox; if (!keep((q.min.x + q.max.x) / 2, (q.min.z + q.max.z) / 2, (q.min.y + q.max.y) / 2)) return; } geo.applyMatrix4(mtx); ctx.b.addGeo(geo, mat, o); },
     add(m, o = {}) { m.updateMatrixWorld(true); this.addGeo(m.geometry.clone().applyMatrix4(m.matrixWorld), m.material, { cast: m.castShadow, receive: m.receiveShadow, ...o }); },
@@ -70,7 +74,7 @@ function between(ctx, axis, at, from, to2, gaps, h, { mat, open = false, clear =
 }
 
 // ------------------------------------------------------------------ things to hide in
-function wardrobe(ctx, { id, x, z, ry, h = 2.06, w = 1.12, d = 0.62, up = false, text }) {
+export function wardrobe(ctx, { id, x, z, ry, h = 2.06, w = 1.12, d = 0.62, up = false, text }) {
   const { M, scene } = ctx, g = new THREE.Group(), st = new Batcher(), W = w / 2, D = d / 2, t = 0.03, add = (x0, x1, y0, y1, z0, z1, m = M.cherry) => st.add(boxMesh(m, x0, x1, y0, y1, z0, z1)); g.position.set(x, 0, z); g.rotation.y = ry;
   const Y = (a, c) => (up ? [h - c, h - a] : [a, c]), A2 = (x0, x1, y0, y1, z0, z1, m) => add(x0, x1, ...Y(y0, y1), z0, z1, m); A2(-W, -W + t, 0.08, h - 0.05, -D, D - 0.02); A2(W - t, W, 0.08, h - 0.05, -D, D - 0.02); A2(-W, W, 0.08, 0.13, -D, D - 0.02); A2(-W, W, h - 0.09, h - 0.05, -D, D - 0.02); A2(-W - 0.03, W + 0.03, h - 0.05, h, -D, D + 0.03, M.woodDark); A2(-W - 0.015, W + 0.015, 0.0, 0.08, -D, D + 0.01, M.woodDark); A2(-W + 0.05, W - 0.05, h - 0.2, h - 0.185, -0.01, 0.01, M.brassDull); st.build(g);
   // the back comes off
@@ -134,13 +138,13 @@ export function buildTerror(ctx) {
   P.fuses = [['giant', to('giant', -6.7, 0, 0.12).setY(0.1), 0.6], ['low', to('low', -6.42, 1.275, 0.3).add(V(0, 0.03, 0)), 0.2], ['flip', V(-1.72, 2.9 - 0.4525 - 0.024, -23.72), 1.1]].map(([k, p, a]) => { const m = F.fuseModel(M); m.position.copy(p); m.rotation.set(PI / 2, 0, a); m.scale.setScalar(1.7); m.traverse((o) => { o.userData.dynamic = true; }); scene.add(m); return { k, m, p }; });
 
   for (const [x, z] of [[-2, -3.92], [-2.15, 3.92], [-6.92, 2.6]]) for (const k of ['start', 'low', 'flip', 'giant']) { const p = to(k, x, 0, z); (ctx.hung ||= []).push([p.x, p.z, k === 'giant' ? BIG : 1]); } P.hung = ctx.hung;
-  buildLift(ctx, P, fix);
+  buildLift(ctx, P, fix); P.fix = fix;
   // ---- where you can get out of sight
   const W = (o) => P.hides.push(wardrobe(ctx, o)); W({ id: 'start', x: -6.6, z: 2.72, ry: PI / 2 }); W({ id: 'hallA', x: 3.4, z: -14.6, ry: PI / 2 }); W({ id: 'hallB', x: 6.6, z: -20.2, ry: -PI / 2 }); W({ id: 'hallC', x: 3.4, z: -30.2, ry: PI / 2 }); W({ id: 'low', x: 2.3, z: -13.6, ry: 0, h: 1.3, text: 'Get in the cupboard' }); W({ id: 'flip', x: 0.4, z: -27.6, ry: 0, up: true, h: 2.3 }); W({ id: 'back', x: -7.78, z: -5.32, ry: PI }); W({ id: 'giant', x: 40.2, z: -27.5, ry: -PI / 2 }); W({ id: 'giant2', x: 10.4, z: -4.98 - 0.0, ry: PI });
   return P;
 }
 
-function buildLift(ctx, P, fix) {
+export function buildLift(ctx, P, fix) {
   const { M, b, scene, colliders } = ctx, r = ROOMS.lift, L = (P.lift = { k: 0, floor: 0 }), g = (L.cab = new THREE.Group()), q = new Batcher(), add = (m) => q.add(m), Z = LIFT.z, x0 = r.x0, x1 = r.x1, z0 = r.z0, z1 = r.z1, h = r.h;
   // the surround: bronze, stepped, much too grand
   for (const [i, w] of [0.34, 0.24, 0.13].entries()) { const d = 0.03 + i * 0.025, a = LIFT.x - 0.7 - w, c = LIFT.x + 0.7 + w; b.add(boxMesh(M.bronze, a, LIFT.x - 0.7, 0, LIFT.h + w * 1.1, Z, Z + d)); b.add(boxMesh(M.bronze, LIFT.x + 0.7, c, 0, LIFT.h + w * 1.1, Z, Z + d)); b.add(boxMesh(M.bronze, LIFT.x - 0.7, LIFT.x + 0.7, LIFT.h, LIFT.h + w * 1.1, Z, Z + d)); } b.add(boxMesh(M.steel, 4.3, 5.7, 0.001, 0.014, Z - 0.17, Z + 0.02));

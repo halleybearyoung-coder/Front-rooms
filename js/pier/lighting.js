@@ -24,11 +24,12 @@ export class PierLighting {
   level(f) { return f.off ? 0 : f.c === 'emerg' ? this.cut : f.c === 'hut' ? this.hut * this.cut : f.c === 'tent' ? 1 - 0.7 * this.lit(f.pos.z) : this.lit(f.pos.z); }
   snap(p) { this.last = p.clone(); this.assign(p, true); for (const s of this.slots) s.k = s.f ? 1 : 0; this.markShadows(); }
   assign(p, now) {
+    if (this.rooms && this.rooms.inside(p)) { this.rooms.assign(p, now); return; }
     const want = this.fix.filter((f) => this.level(f) > 0.02).map((f) => [f, f.pos.distanceTo(p) - (this.slots.some((s) => s.f === f) ? 1.2 : 0) - f.dist * 0.25]).sort((a, b) => a[1] - b[1]).slice(0, this.slots.length).map((x) => x[0]), free = [];
     for (const s of this.slots) { s.out = s.f && !want.includes(s.f); if (!s.f || (s.out && (now || s.k < 0.03))) { s.f = null; free.push(s); } } for (const f of want) { if (this.slots.some((s) => s.f === f)) continue; const s = free.shift(); if (!s) break; s.f = f; s.k = now ? 1 : 0; s.out = false; s.l.position.copy(f.pos); s.l.distance = f.dist * 1.25; s.l.color.copy(f.color); }
   }
   update(dt, t, cam) {
-    const p = this.aimAt ? this.aimAt : cam ? cam.position : this.last || new THREE.Vector3(0, 1.6, 7), sg = this.surge; this.last = p; this.assign(p); const rnd = (i) => (sg ? (Math.sin(Math.floor(t * 22) * 12.9 + i * 7.7) * 0.5 + 0.5 < sg * 0.7 ? 0.08 : 1) : 1);
+    const p = this.aimAt ? this.aimAt : cam ? cam.position : this.last || new THREE.Vector3(0, 1.6, 7), sg = this.surge; this.last = p; if (this.rooms && this.rooms.inside(p)) { this.rooms.update(dt, t, p); return; } this.assign(p); const rnd = (i) => (sg ? (Math.sin(Math.floor(t * 22) * 12.9 + i * 7.7) * 0.5 + 0.5 < sg * 0.7 ? 0.08 : 1) : 1);
     this.fix.forEach((f, i) => { let k = this.level(f); if (f.flick && k) k *= Math.sin(t * 21 + i * 7) * Math.sin(t * 6.7 + i) > 1 - f.flick * 1.7 ? 0.2 : 1; if (f.c !== 'emerg' && f.c !== 'tent') k *= rnd(i); f.k = k * (0.97 + 0.03 * Math.sin(t * 17 + i * 3)); const g = this.glow[i]; g.visible = !this.lite && f.k > 0.03; if (g.visible) { const d = g.position.distanceTo(p); g.material.opacity = 0.055 * f.k * Math.min(1, Math.max(0, d - 1.5) / 6); } });
     for (const s of this.slots) { s.k += ((s.out ? 0 : s.f ? 1 : 0) - s.k) * Math.min(1, dt * (s.out ? 8 : 4)); s.l.intensity = s.f ? s.f.int * s.f.k * s.k * 1.5 : 0; }
     this.P.glow.forEach((g, i) => { let k = g.always ? this.cut : this.lit(g.z) * rnd(i + 40); if (g.flick && Math.sin(t * 19 + i * 5) * Math.sin(t * 6.1 + i) > 1 - g.flick * 1.6) k *= 0.15; if (g.red) k *= Math.sin(t * 3) > -0.2 ? 1 : 0.12; g.m.color.copy(g.c).multiplyScalar(0.02 + k * g.k); });

@@ -10,8 +10,8 @@ const CORNER = [37.7, -7.5, 0.75], IN = [[37.0, -9.6], [36.3, -14.4], [33.9, -17
 export const inNook = (p) => p.x > 37.9 && Math.abs(p.z + 18) < 1.75;
 
 export class Big {
-  constructor(lv) {
-    this.lv = lv; this.g = lv.g; const m = (this.m = new Nobody(!!lv.g.gfx.q.lite)); this.hold = new THREE.Group(); this.hold.position.copy(O); this.hold.scale.setScalar(BIG); this.hold.add(m.root); lv.scene.add(this.hold); this.hold.traverse((o) => { o.userData.dynamic = true; }); this.pos = V(); this.head = V(); this.o = {}; m.onPlant = (f) => this.plant(f); m.U.rim.value = 0.02; this.reset();
+  constructor(lv, at = O) {
+    this.O = at; this.lv = lv; this.g = lv.g; const m = (this.m = new Nobody(!!lv.g.gfx.q.lite)); this.hold = new THREE.Group(); this.hold.position.copy(at); this.hold.scale.setScalar(BIG); this.hold.add(m.root); lv.scene.add(this.hold); this.hold.traverse((o) => { o.userData.dynamic = true; }); this.pos = V(); this.head = V(); this.o = {}; m.onPlant = (f) => this.plant(f); m.U.rim.value = 0.02; this.reset();
   }
   reset() { this.state = 'corner'; this.t = 0; this.pos.set(CORNER[0], 0, CORNER[1]); this.rot = CORNER[2]; this.crawl = 0; this.speed = 0; this.path = []; this.seen = 0; this.felt = 0; this.maw = 0; this.duck = 0; this.o = {}; this.show(false); this.m.settle(); }
   show(v) { if (v && !this.up) this.m.settle(); this.up = this.hold.visible = this.m.root.visible = v; }
@@ -25,7 +25,7 @@ export class Big {
 
   // a foot the length of a door
   plant(f) {
-    const A = this.g.audio, x = O.x + f.at.x * 1.2 * BIG, z = O.z + f.at.z * 1.2 * BIG, p = this.g.player.pos, d = hyp(x - p.x, z - p.z); if (!A.ok || !this.awake) return; const at = { x, y: 0.1, z };
+    const A = this.g.audio, O = this.O, x = O.x + f.at.x * 1.2 * BIG, z = O.z + f.at.z * 1.2 * BIG, p = this.g.player.pos, d = hyp(x - p.x, z - p.z); if (!A.ok || !this.awake) return; const at = { x, y: 0.1, z };
     A.hit('stone', { pos: at, gain: f.hand ? 2.2 : 3.2, rate: f.hand ? 0.6 : 0.42, rev: 1, ref: 11 }); A.hit('thud', { pos: at, gain: 2.2, rate: 0.5, rev: 0.8, ref: 9 }); if (R() < 0.5) A.hit('creak', { pos: { x, y: 6, z }, gain: 0.8, rate: 0.4, ref: 8 });
     this.g.player.shake = Math.max(this.g.player.shake, clamp(2.4 - d / 8, 0.2, 1.8)); this.lv.fx.puff(V(x, 0.15, z), { size: 0.9, grow: 3, life: 1.6, a: 0.12, v: V(0, 0.1, 0), col: 0x7a6f60 }); if (d < 9) for (let i = 0; i < 2; i++) this.lv.fx.puff(V(p.x + R() - 0.5, 2.2, p.z + R() - 0.5), { size: 0.12, grow: 1.4, life: 1.8, a: 0.2, v: V(0, -0.5, 0), col: 0x4a4038 });
   }
@@ -57,10 +57,10 @@ export class Big {
   }
   // slides along until its face is exactly in the opening
   fit(dt, k) { const u = Math.min(1, dt * 4) * k; this.pos.x += (MOUTH.x - this.head.x) * u; this.pos.z += (MOUTH.z + 0.45 * Math.sin(this.t * 0.7) - this.head.z) * u; }
-  local(v) { return V((v.x - O.x) / BIG, v.y / BIG, (v.z - O.z) / BIG); }
+  local(v) { const O = this.O; return V((v.x - O.x) / BIG, v.y / BIG, (v.z - O.z) / BIG); }
   draw(dt) {
     if (!this.up) return; const s = this.state, p = this.g.player.pos, hid = this.lv.hid, eye = this.local(hid ? V(38.4, 1, -18) : V(p.x, 1.3, p.z)), looks = ['stoop', 'sniff', 'after', 'cut'].includes(s) || (s === 'come' && this.path.length < 2) || (s === 'corner' && this.told);
-    const o = { x: (this.pos.x - O.x) / BIG, z: (this.pos.z - O.z) / BIG, yaw: this.rot, speed: this.speed, crawl: this.crawl, quick: 3, tall: s === 'corner' ? 0.35 : 0, look: looks ? eye : null, turn: s === 'corner' ? 0.7 : 3, twitch: s === 'corner' ? 0.15 : 0.45, duck: this.duck, tilt: s === 'sniff' ? 0.5 * Math.sin(this.t * 0.8) : 0, maw: this.maw, press: s === 'sniff' ? 0.6 : 0, ...this.o }; if (this.o.look) o.look = this.local(this.o.look); if (this.o.arms) o.arms = this.o.arms.map((a) => a && { ...a, ...(() => { const q = this.local(a); return { x: q.x, y: q.y, z: q.z }; })() });
+    const O = this.O, o = { x: (this.pos.x - O.x) / BIG, z: (this.pos.z - O.z) / BIG, yaw: this.rot, speed: this.speed, crawl: this.crawl, quick: 3, tall: s === 'corner' ? 0.35 : 0, look: looks ? eye : null, turn: s === 'corner' ? 0.7 : 3, twitch: s === 'corner' ? 0.15 : 0.45, duck: this.duck, tilt: s === 'sniff' ? 0.5 * Math.sin(this.t * 0.8) : 0, maw: this.maw, press: s === 'sniff' ? 0.6 : 0, ...this.o }; if (this.o.look) o.look = this.local(this.o.look); if (this.o.arms) o.arms = this.o.arms.map((a) => a && { ...a, ...(() => { const q = this.local(a); return { x: q.x, y: q.y, z: q.z }; })() });
     this.hold.updateMatrixWorld(true); this.m.pose(Math.max(dt, 1e-4), o); this.head.copy(this.m.headPos).multiplyScalar(BIG).add(O);
   }
   dispose() { this.hold.removeFromParent(); this.m.dispose(); }

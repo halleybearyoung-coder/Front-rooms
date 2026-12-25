@@ -16,7 +16,7 @@ export function installDebug({ director, player, gfx, ui, game, stages, start, g
   W.goto = async (x, z, tx, ty, tz) => { player.pos.set(x, player.pos.y, z); await W.__advance(0.15); W.look(tx, ty, tz); await W.__advance(0.3); W.look(tx, ty, tz); await W.__advance(0.25); const h = get().level.hover; return h && h.lab; };
   W.use = (id) => get().level.hits.find((h) => h.userData.inter.id === id).userData.inter.use();
   W.settle = async () => { await W.__advance(0.4); for (let n = 0; n < 60 && (director.active || get().level.inspecting || director.handback > 0); n++) { const I = get().level.inspecting; if (I && I.t > 0.5) W.keyp('KeyE'); if (director.active) director.skip(); await W.__advance(0.6, 1 / 15); await rest(5); } };
-  W.sim = async (s, dt = 1 / 20) => { const r = gfx.render; gfx.render = () => {}; try { await W.__advance(s, dt); } finally { gfx.render = r; } }; // time passes, nothing is drawn
+  W.sim = async (s, dt = 1 / 20) => { const r = gfx.render; gfx.render = () => { gfx.camera.updateMatrixWorld(true); }; try { await W.__advance(s, dt); } finally { gfx.render = r; } }; // time passes, nothing is drawn
   // walk there on foot, round the furniture, bumping into things exactly as a player would
   W.route = (x1, z1, R = 0.25) => {
     const key = (i, j) => i * 4096 + j, X = Math.round(player.pos.x / R) + 2048, Z = Math.round(player.pos.z / R) + 2048, tx = Math.round(x1 / R) + 2048, tz = Math.round(z1 / R) + 2048, v = player.pos.clone(), ok = new Map();

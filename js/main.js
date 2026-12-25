@@ -1,5 +1,7 @@
 // THE ABANDONED — boot, menu, level switching, game loop, co-op glue and the Level 1 ending.
 import * as THREE from 'three';
+import './gfx/dimlights.js';
+import './gfx/zones.js';
 import { Gfx } from './gfx/renderer.js';
 import { buildWorld } from './world/world.js';
 import { Player } from './game/player.js';

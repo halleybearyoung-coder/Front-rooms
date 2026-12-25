@@ -7,9 +7,9 @@ import { wetGround } from '../lot/materials.js';
 
 const { fbm, canvas, tex, heightToNormal, noiseHash: hash } = TX, S = (n) => (TX.liteTextures() ? n / 4 : n), n2 = (s) => new THREE.Vector2(s, s), mix = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // f(u, v) → [r, g, b (0–255), height]
-function bake(size, strength, f) { const N = S(size), c = canvas(N), x = c.getContext('2d'), im = x.createImageData(N, N), d = im.data, H = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f(i / N, j / N), o = (j * N + i) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[4] ?? 255; H[j * N + i] = q[3]; } x.putImageData(im, 0, 0); return { map: tex(c), normalMap: tex(heightToNormal(H, N, N, strength), { srgb: false }) }; }
+export function bake(size, strength, f) { const N = S(size), c = canvas(N), x = c.getContext('2d'), im = x.createImageData(N, N), d = im.data, H = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f(i / N, j / N), o = (j * N + i) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[4] ?? 255; H[j * N + i] = q[3]; } x.putImageData(im, 0, 0); return { map: tex(c), normalMap: tex(heightToNormal(H, N, N, strength), { srgb: false }) }; }
 // tiles: n to a side, grout g wide
-const tiles = (n, g, base, dirt, seed, bond = 0) => (u, v) => {
+export const tiles = (n, g, base, dirt, seed, bond = 0) => (u, v) => {
   const row = Math.floor(v * n), x = (u * n + (bond && row % 2 ? 0.5 : 0)) % n, a = Math.floor(x), fu = x - a, fv = v * n - row, e = Math.min(fu, 1 - fu, fv, 1 - fv), t = sm(g, g * 2.2, e), k = hash(a, row, seed), gone = k > 0.985 ? 1 : 0, st = fbm(u * 5, v * 5, 5, 4, seed), run = fbm(u * 24, v * 3, 24, 3, seed + 4), w = (0.9 + 0.14 * k) * (1 - 0.32 * sm(0.5, 0.8, st)) * (1 - 0.22 * sm(0.55, 0.85, run)), col = gone ? [92, 84, 74] : base; const m = t * (1 - gone * 0.5);
   return [mix(dirt[0], col[0] * w, m), mix(dirt[1], col[1] * w * (1 - 0.05 * st), m), mix(dirt[2], col[2] * w * (1 - 0.12 * st), m), gone ? 0.1 : t * 0.5 + 0.03 * hash(a, row, 9) * (fu - fv)];
 };
