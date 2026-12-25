@@ -531,6 +531,7 @@ addEventListener('keydown', (e) => {
     else if (e.key === 'Escape') closeChat();
     return;
   }
+  if (e.code === 'Space' && !dev.open) e.preventDefault(); // (it holds your breath; it doesn't press whichever button you clicked last)
   if (e.code === 'Backquote') { e.preventDefault(); dev.toggle(); return; }
   if (dev.open) { if (e.code === 'Escape') dev.close(); return; }
   if (level.focus && level.focusKey(e.code, e.key)) { e.preventDefault(); return; }

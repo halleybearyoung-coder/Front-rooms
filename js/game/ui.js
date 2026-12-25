@@ -15,6 +15,8 @@ export class UI {
     this.iconRenderer = null;
   }
   hud(on) { this.el.hud.classList.toggle('hidden', !on); }
+  // your breath: how much is left (null: nobody is asking), whether you are holding it, and whether it matters
+  breath(k, held = false, bad = false) { const e = this.el.breath || (this.el.breath = $('breath')); if (!e) return; const s = k === null ? '' : `${Math.round(k * 50)}${held}${bad}`; if (s === this._br) return; this._br = s; e.classList.toggle('on', k !== null); e.classList.toggle('held', k !== null && held); e.classList.toggle('bad', k !== null && bad); if (k === null) return; e.lastElementChild.firstElementChild.style.width = `${Math.round(k * 100)}%`; }
   prompt(text, key = 'E') {
     if (text === this._p) return;
     this._p = text;

@@ -44,6 +44,11 @@ body.armed #crosshair { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; back
 #prompt { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); font-family: 'Special Elite', serif; font-size: 18px; color: #f1ead4; text-shadow: 0 0 6px #000, 0 0 2px #000; white-space: nowrap; opacity: 0; transition: opacity .15s; }
 #prompt.on { opacity: 1; }
 #prompt b { display: inline-block; padding: 0 7px; margin-right: 6px; border: 1px solid rgba(240,230,200,.7); border-radius: 3px; font-family: 'VT323'; font-size: 18px; }
+#breath { position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); text-align: center; font-family: 'Special Elite', serif; font-size: 16px; color: #d8d2c0; text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .35s; white-space: nowrap; }
+#breath.on { opacity: .72; } #breath.held { color: #fff; opacity: 1; } #breath.bad { color: #ff7a66; opacity: 1; animation: gasp .5s ease-in-out infinite alternate; }
+#breath b { padding: 0 8px; margin-right: 6px; border: 1px solid currentColor; border-radius: 3px; font-family: 'VT323'; font-weight: normal; font-size: 17px; }
+#breath span { display: block; width: 190px; height: 5px; margin: 9px auto 0; border: 1px solid rgba(230,220,195,.45); background: rgba(0,0,0,.45); } #breath i { display: block; height: 100%; background: currentColor; }
+@keyframes gasp { to { opacity: .55; } }
 #objective { position: absolute; top: 70px; left: 34px; max-width: 420px; text-shadow: 0 0 6px #000; }
 #objective .label { font-size: 18px; color: #c9b98a; letter-spacing: 2px; }
 #objective .text { font-family: 'Special Elite'; font-size: 17px; color: #ece4cc; margin-top: 4px; transition: opacity .4s; }

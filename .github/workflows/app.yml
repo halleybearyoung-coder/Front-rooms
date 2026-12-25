@@ -22,6 +22,6 @@ jobs:
     with: { mac: macos-15-intel }
   apple-chip:
     needs: intel
-    if: failure()
+    if: ${{ !cancelled() && needs.intel.result != 'success' }} # when no Mac is free GitHub calls the job cancelled, not failed
     uses: ./.github/workflows/make-app.yml
     with: { mac: macos-latest }

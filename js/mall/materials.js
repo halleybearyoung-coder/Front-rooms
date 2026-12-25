@@ -32,7 +32,7 @@ function fibreglass(o, seed) {
 let DUMMY = null;
 export function dummyMaterials() {
   if (DUMMY) return DUMMY; const M = {}, phys = (o) => { const m = new THREE.MeshPhysicalMaterial(o); m.userData.uv = 1; return m; };
-    M.dummy = fibreglass({ color: 0x9d907e }, 1); M.dummyBlack = fibreglass({ color: 0x15141a, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }, 2); const f = TX.fabric({ base: '#e6e6e6', accent: '#dcdcdc', size: 512, seed: 81, pattern: false }); M.cloth = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(1.1), roughness: 0.92, sheen: 0.35, sheenRoughness: 0.5, sheenColor: V3(0.5, 0.48, 0.45), vertexColors: true, side: THREE.DoubleSide }); M.cloth.defines = { ...M.cloth.defines, NO_MICRO: '' };
+    M.dummy = fibreglass({ color: 0x9d907e, vertexColors: true }, 1); M.dummyBlack = fibreglass({ color: 0x15141a, vertexColors: true, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }, 2); const f = TX.fabric({ base: '#e6e6e6', accent: '#dcdcdc', size: 512, seed: 81, pattern: false }); M.cloth = phys({ map: f.map, normalMap: f.normalMap, normalScale: n2(1.1), roughness: 0.92, sheen: 0.35, sheenRoughness: 0.5, sheenColor: V3(0.5, 0.48, 0.45), vertexColors: true, side: THREE.DoubleSide }); M.cloth.defines = { ...M.cloth.defines, NO_MICRO: '' };
   return (DUMMY = M);
 }
 // one slider brings the whole place back to life

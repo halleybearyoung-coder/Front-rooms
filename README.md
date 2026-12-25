@@ -222,15 +222,18 @@ Seeded: the feeding order.
 
 - **Terror** has no face, so it listens. Walking carries a little way and running carries a long way. It walks bent double with its arms hanging, and when it has found you it drops on to all fours and the front of its head comes open.
 - It doesn't need doors. It pulls itself out of the walls.
-- Hide in a wardrobe (or under the big table), but not while it can see you, and not in the same one every time.
-- When it has gone the clocks start ticking again. If you can't hear a clock, it hasn't gone.
+- Hide in a wardrobe (or under the big table), but not while it can see you. When it puts its face to the slats, hold **SPACE** and don't breathe. You have about eight seconds in you, so don't start too early. The more often you use the same place, the longer it stays, and by the fifth time it knows.
+- When it has gone the clocks start ticking again. If you can't hear a clock, it hasn't gone. Later on it learns to do the ticking itself, and doesn't get it quite right.
+- Sometimes it goes over you, along the ceiling. Let it. Run, or put your torch on it, and it lets go.
+- In the giant's room there is an enormous one, standing in the corner with its back to you. It turns round when you take the fuse.
 - The gun is no use after the first meeting. The knife saves you once.
-- If it gets you, you wake up on the couch and keep the fuses you have found.
+- **There are three of you.** Each time it gets you, you wake up on the couch and it keeps one of you, sat there in your coat. Any fuse you were carrying goes back to its room. The ones in the box are safe. The third time, it keeps you all and the level starts again.
 
 1. The way out is the **lift** at the far end of the hall. It has no power: the box beside it needs three fuses.
 2. There is a **fuse** in each of the wrong rooms: the one that is far too big, the one that is far too low, and the one that is upside down.
-3. Put them in, and call the lift.
-4. Stay alive for 36 seconds. Then get in.
+3. Put each one in the box as you find it. When all three are in, call the lift.
+4. Stay alive for 36 seconds. Half way, the lift stops: go back and press the button again.
+5. When it comes, run. The doors shut again after about fifteen seconds, and then you have to call it again.
 
 ## Making it worse
 
@@ -358,7 +361,7 @@ In "Level 1, again" the windows are bricked up, so it is only ever on the stairs
 - Layout: `rooms/{CODE}/meta|state|players|chat`, plus `leaderboard`.
 - Host a room, then share the 4-letter code (or `?room=CODE`). Items, doors, power, the clock and the lights are shared, and everyone sees
   the same Watcher chase, the same Housekeeper, who hears all of you, the same Mannequins, which any of you can hold still, the same Diver, and the same Prizes, Oilskins, Passengers and Dancers, which any of you can shoot. Everybody gets a gun. The host moves the room on to the next level.
-  In Level 10 the fuses and the lift are shared, but each player is hunted separately.
+  In Level 10 the fuses and the lift are shared, but each player is hunted separately. If it takes the last of one player, the others keep what is in the box.
   Other players show up as figures with name tags and their own flashlights. Up to 6 players.
 
 ## Deploy (optional)
@@ -381,7 +384,7 @@ npx firebase-tools deploy --only hosting,database
 - `js/train/`: everything on the night train: materials, the carriages and the engine, the Passenger and Inspector (`inspector.js`) models, lighting, snow and tunnels
 - `js/theatre/`: everything in the theatre: materials and curtains, layout, the Dancer (`dancer.js`) and Leading Man (`actor.js`) models, masks (`cast.js`), lighting, audience and scenery
 - `js/home/`: the Host model, for Level 1, again
-- `js/terror/`: everything in Level 10: the rooms, lighting, Terror's model (`nobody.js`, its name while it was being made) and its head (`head.js`; put `?leech` on the address for the other face), and the wall it comes through
+- `js/terror/`: everything in Level 10: the rooms, lighting, Terror's model (`nobody.js`, its name while it was being made) and its head (`head.js`; put `?leech` on the address for the other face), the enormous one (`big.js`), the ones of you it keeps (`yous.js`), and the wall it comes through
 - `js/intro/noclip.js`, `js/intro/well.js`, `assets/fall/`: the opening. Your hand goes into the wall, something pulls, and you fall down a stairwell that never ends, past every place you are about to visit
 - `js/valley/`: the teaser for the next game, **The Valley Of Fear** (`land.js` the valley, `sets.js` the road, the field, the street and the hill, `teaser.js` the film). It plays after the credits of Level 10, and from the bottom of the levels list in the index
 - `js/codex.js`, `js/teasers.js`: the index and the level teasers
